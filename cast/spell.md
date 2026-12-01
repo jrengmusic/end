@@ -232,7 +232,7 @@
 |                                               |                           | - staple: @cmake:staple                             |                    |
 |                                               |                           | - makensis: @cmake:makensis                         |                    |
 |                                               |                           | - patched-juce: @juce:patched-juce                  |                    |
-| - [list]: @modules:submodule:module=patch     |                           | - [list]: @juce:patch                               |                    |
+| - [list]: @modules:patch                      |                           | - [list]: @juce:patch                               |                    |
 +-----------------------------------------------+---------------------------+-----------------------------------------------------+--------------------+
 | > - [list]: @signing:signing:type=entitlement |                           | @code:[xml]entitlements                             | @Entitlements      |
 |                                               |                           | > - [list]: @code:entitlement                       |                    |
