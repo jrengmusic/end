@@ -59,7 +59,7 @@ class ConfigModel
 {
 public:
     /** @brief Handler map of the config events. Each handler receives its key and the changed tree. */
-    using Events = jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)>;
+    using Events = jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)>;
 
     //==========================================================================
     /**
@@ -96,7 +96,7 @@ public:
         @param name  The key of the row. This function applies @c jam::Format::toType to it to get the row child name.
         @return The value of the row.
     */
-    juce::var getRowValue (const juce::Identifier& type, const juce::Identifier& name) const noexcept;
+    juce::var getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept;
 
     /**
         @brief Returns the key of the handler for a property change.
@@ -109,9 +109,9 @@ public:
         @param property  Property that changed.
         @return The key to look up in @p events.
     */
-    static juce::Identifier getEventKey (const Events& events,
+    static jam::Identifier getEventKey (const Events& events,
                                          const juce::ValueTree& tree,
-                                         const juce::Identifier& property);
+                                         const jam::Identifier& property);
 
 private:
     /** @brief Singleton application model. loadFromPath() sets its message. */
@@ -139,7 +139,7 @@ private:
         @param config  Config tree that holds the display and graphics tables.
         @return        The errors of the three loads, joined in that order. Empty when no load fails.
     */
-    juce::String loadResources (const juce::ValueTree& config);
+    jam::String loadResources (const juce::ValueTree& config);
 
     /**
         @brief Installs @c watcher on @c ConfigDirectory::Config::path with @c coalesceMs
@@ -171,10 +171,10 @@ private:
 
 public:
     /** @brief BACKGROUND shader sub-model. Its state is a child of the GRAPHICS table. */
-    ConfigShader background { jam::Format::toType (Id::background) };
+    ConfigShader background { jam::Identifier::toType (Id::background) };
 
     /** @brief POST_PROCESSING shader sub-model. Its state is a child of the GRAPHICS table. */
-    ConfigShader postProcessing { jam::Format::toType (Id::postProcessing) };
+    ConfigShader postProcessing { jam::Identifier::toType (Id::postProcessing) };
 
 private:
     //==========================================================================

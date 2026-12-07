@@ -36,7 +36,7 @@ private:
      *  in one known, readable file. */
 
     jam::debug::Log::Scope logScope { ConfigDirectory::Config::path.getChildFile (
-        jam::Format::toFileName (ProjectInfo::projectName, debugLogFileExtension)) };
+        jam::String::toFileName (ProjectInfo::projectName, debugLogFileExtension).toJuceString()) };
 #endif
 
 #if JAM_USING_PROFILER

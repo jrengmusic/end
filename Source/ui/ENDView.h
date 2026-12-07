@@ -209,7 +209,7 @@ private:
      *
      * @param edge       Edge to split across: Id::left, Id::right, Id::top or Id::bottom. An invalid identifier adds a pane without a split.
      */
-    void addPane (const juce::Identifier& edge);
+    void addPane (const jam::Identifier& edge);
 
     /** @brief Registers the graphics events and the mouse events. */
     void registerEvents();
@@ -253,9 +253,9 @@ private:
     /** @brief Event callbacks keyed by the property, the tree type, or the parent tree type of the changed tree. `valueTreePropertyChanged()` looks the key up with `ConfigModel::getEventKey()`. */
     ConfigModel::Events events;
     /** @brief Member function of TabView that resizes a child by a step along an axis. The pane resize commands store `reducePane` and `expandPane`. */
-    using PaneResize = void (TabView::*) (jam::UUID, const juce::Identifier&, float);
+    using PaneResize = void (TabView::*) (jam::UUID, const jam::Identifier&, float);
     /** @brief Inline capacity of a command callback. The capacity is the size of a tuple of the captures of the pane resize commands: `this`, an axis identifier and a PaneResize. The tuple size counts the closure padding. */
-    static constexpr size_t commandCapacity { sizeof (std::tuple<ENDView*, juce::Identifier, PaneResize>) };
+    static constexpr size_t commandCapacity { sizeof (std::tuple<ENDView*, jam::Identifier, PaneResize>) };
     /** @brief Command callbacks keyed by command id. The register functions add them, and perform() runs them. */
     jam::Function::Map<juce::CommandID, commandCapacity, void ()> commands;
 

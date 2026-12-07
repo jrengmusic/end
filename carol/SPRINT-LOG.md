@@ -2,6 +2,106 @@
 
 ---
 
+## Sprint 113: Finder LookAndFeel Ownership, Theme Encapsulation, Split-Pane Focus, TUI ConsoleView Input, and Background Traversal ✅
+
+**Date:** 2026-12-05
+**Duration:** 11:15 (2026-12-04 23:01 to 2026-12-05 10:15 +0700)
+
+### Agents Participated
+- CONDUCTOR: Root-cause investigation, 5-layer inventory, plan authoring, step validation, audit triage, doxygen validation, sprint log.
+- Engineer: Implemented Steps 1–16 and resolved all 7 validated Auditor findings.
+- Auditor: Independent wholesale audit over all 28 modified files; reported 3 bugs (1 High, 1 Medium, 1 Low) and 4 Low findings, all resolved.
+- Instrumentalist: Collected verbatim git-status evidence across `end`, `eve`, and `jam`; ran post-audit `cast` verification build on `eve` (0 errors, 0 warnings).
+- Housekeeper: Ran post-audit Doxygen pass over modified `jam` headers.
+
+### Files Modified (28 total)
+- `../eve/Source/EVEStandaloneApp.cpp:5-18` — Removed `setDefaultLookAndFeel` from `MainWindow` so `EVEView` owns default `LookAndFeel` in all formats.
+- `../eve/Source/EVEView.cpp:370-399,441,912-956` — Created `StyleTheme` via `SharedInstance`, passed `finderStyle` and `previewStyle` to `FinderComponent`, wired `Id::focus` to grab focus when showing and call `jam::dismissAllActiveMenus()` when losing focus with an active finder, and guarded `setFinderMenu()` on `finderIndex.findLine (directory) != jam::ListDocument::absentLine`.
+- `../eve/Source/layout/parameters.md:107-108` — Changed `focus` default from `0` to `1` for Standalone focus restore and updated its description to cite both `parentHierarchyChanged` and `registerTerminalEvents`.
+- `../jam/jam_gui/style/jam_StyleTheme.h:40-41` & `.cpp:5-16` — `StyleTheme` sets and clears default `LookAndFeel` in ctor/dtor; added doxygen for `~StyleTheme()`.
+- `../jam/jam_plugin_bootstrap/view/jam_PluginEditor.h:176` — Changed `theme` to `SharedInstance<StyleTheme>`.
+- `../jam/jam_plugin_bootstrap/standalone/jam_AudioStandaloneApp.cpp:48-62,136,188` — Removed `setDefaultLookAndFeel` from `MainWindow`; replaced alternative tokens inside `#if` preprocessor directives with `||`, `&&`, and `!`.
+- `../jam/jam_plugin_bootstrap/layout/jam_PluginEditorLayout.cpp:134-157` — Removed `isEND()` theme branches so every plugin loads its own sibling `theme.md`; removed dead duplicate `stage.reset()`.
+- `../jam/jam_gui/widgets/jam_SearchBar.h:23-30` & `.cpp:5-19` — Injected `juce::LookAndFeel& styleToUse` at construction before mode registration and document creation; updated doxygen.
+- `../jam/jam_finder/finder/jam_SearchPane.h:6-36` & `.cpp:4-16` — Injected `juce::LookAndFeel& styleToUse` and forwarded it to `searchBar`; added doxygen.
+- `../jam/jam_finder/finder/jam_FinderComponent.h:14-60` & `.cpp:4-11,71,339-342` — Injected `styleToUse` at construction, enabled keyboard focus, routed `focusGained` to `setFocus()`, updated to `Id::traversal`/`Id::excluded`, and attached `Id::traversal` to refresh rows without index rebuild; added doxygen.
+- `../jam/jam_finder/finder/jam_DirectoryListComponent.h:79-81` & `.cpp:67-95,250-260` — Added `isShowingHidden()` and `isHiddenPath()` (using `Chars::dot`) to filter hidden entries at the display layer in both `setFolder()` and `setResults()`.
+- `../jam/jam_finder/finder/jam_FinderIndex.h:28-35` & `.cpp:291-331,371-383` — Renamed `walker`/`walkerSkip` vocabulary to `traversal`/`excluded`; hashed sorted `excludedNames` into `getCacheFile()`; keyed `cacheJobs` by `generation`; cleared queued `cacheJobs`/`folderJobs`/`swapJobs` on cache-key change; guarded cache-miss re-entry with `cacheJobs.isEmpty() and folderJobs.isEmpty()`; indexed hidden entries in background; added doxygen on `setRoot()`.
+- `../jam/cast/finder.md`, `../jam/generated/jam_Finder.h`, `../jam/generated/jam_Finder.cpp` — Renamed `walker`/`walkerSkip` identifiers and `FinderRequest` fields to `traversal`/`excluded`; set `defaultTraversal` to `"file,follow"` and expanded `defaultExcluded` to skip OS and cache directories.
+- `../jam/jam_markdown_graphics/component/jam_FilePreviewComponent.h:19-42` & `.cpp:125` — Added `maxPreviewBytes` (`256 * 1024`) and sliced mapped preview input before binary check and tokenization; updated doxygen.
+- `../jam/jam_finder/finder/jam_PreviewPane.cpp:95` — Sliced markdown preview input to `FilePreviewComponent::maxPreviewBytes`.
+- `../jam/jam_fuzzy/finder/jam_BonusMatrix.cpp:29-71,129-236` — Dispatched `launchJobs` asynchronously on `pool`, removed `setPattern` from `setScheme`, and replaced process-global `threadSlabCounter`/`threadSlabIndex`/`slabs` with `thread_local Slab slab;` in `processChunk()`.
+- `../jam/jam_tui/view/jam_TerminalView.cpp:89-104` — Merged `jam::TextEditor::getDefaultKeys()` with config `keys` in `TerminalView::setKeys()`.
+- `../jam/jam_gui/layout/jam_Viewport.cpp:31-48` — Delegated `mouseWheelMove` to `juce::Viewport::mouseWheelMove` when `display` config has no `scrollStep`.
+- `../jam/jam_gui/widgets/jam_TextEditor.cpp:2431-2432` — Set `viewport.setSingleStepSizes` from `getStyle().getMonoMetrics()` in `lookAndFeelChanged()`.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [x] Audited by `@Auditor`; all 3 bugs and 4 findings resolved; post-audit `cast` build of `eve` passed with 0 errors and 0 warnings; Housekeeper doxygen pass completed with 0 warnings; completed `PLAN-finder-look-and-feel.md` deleted.
+
+### Problems Solved
+- **Finder crash in END VST.** `SearchBar` called `setDocument` before holding a `StyleCustom` LookAndFeel. Moving default `LookAndFeel` ownership into `StyleTheme` (`SharedInstance<StyleTheme>` on `PluginEditor`) and injecting `styleToUse` into `FinderComponent`, `SearchPane`, and `SearchBar` makes all three Complete at Creation across every format.
+- **Theme encapsulation leak between END and EVE.** `PluginEditorLayout` branched on `isEND()` to load END's theme, forcing END panes to carry EVE styles. Removing `isEND()` restored transparent END panes and made EVE load its own `theme.md` in all formats.
+- **Split-pane focus crash and stale Finder popup.** `EVEView` grabbed keyboard focus on unshowing editors when Finder dismissed and ignored `Id::focus = false` on split creation. Wiring `Id::focus` dismisses active Finder menus on focus loss and grabs focus only when showing.
+- **834 MB home index, 10s `cd` stall, and preview thread choke.** Expanding `defaultExcluded`, hashing `excludedNames` into the cache key, keying `CacheJob` by generation, filtering hidden files at `DirectoryListComponent`, and capping previews at 256 KiB resolved cold/warm index stalls and message-thread freezes.
+- **Cross-pane `Fuzzy::Finder` slab race (Auditor Bug 1).** Replacing process-global `threadSlabIndex` modulo `slabs.size()` with `thread_local Slab slab;` gives each worker thread exclusive slab ownership.
+- **TUI `ConsoleView` missing defaults (`cast`/`tit`).** Merging `TextEditor::getDefaultKeys()` in `TerminalView::setKeys()` and delegating `Viewport::mouseWheelMove` restored keyboard shortcuts and mousewheel scrolling without a `display` config sheet.
+
+### State for Continuation
+- None — sprint fully closed, nothing open. Note: `PLAN-finder-look-and-feel.md` Step 12 originally removed the `findLine != absentLine` check in `EVEView::setFinderMenu()`; post-Step-12 runtime verification restored that gate once `CacheJob` concurrency and cache-key hashing were fixed.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261123T181545` — Each daemon instance needs its own settings tree (unchanged).
+
+---
+
+## Sprint 112: TextEditor Mode Preservation and EVE Finder Key Deduplication ✅
+
+**Date:** 2026-12-05
+**Duration:** 00:48 (01:04 to 01:52 +0700)
+
+### Agents Participated
+- CONDUCTOR: Root-cause investigation, 5-layer inventory, plan authoring, step validation, SPEC sync, sprint log.
+- Engineer: Implemented Steps 1–3 and resolved Auditor Finding 1.
+- Instrumentalist: Regenerated `jam/generated/jam_Finder.h` via `cast`.
+- Auditor: Wholesale audit over full sprint scope; reported 3 low-severity findings, all resolved.
+
+### Files Modified (8 total)
+- `../jam/jam_gui/widgets/jam_TextEditor.cpp:189-204` — Guarded `Id::mode` and `Id::defaultMode` writes in `TextEditor::bindToProcessor` with `if (not terminal.hasProperty (...))` so processor models keep their configured mode while `RunProcessor` still receives initial defaults; inserted blank line after closing brace (`CODING.md:52`).
+- `../jam/cast/finder.md:94-96` — Added `fuzzyDown` (`0x4b0000b`), `fuzzyUp` (`0x4b0000c`), and `fuzzyOpen` (`0x4b0000d`) to `## FinderCommandId`.
+- `../jam/generated/jam_Finder.h:78-97` — Regenerated via `cast` from `cast/finder.md`.
+- `../jam/jam_finder/finder/jam_FinderComponent.cpp:154-155` — Registered `fuzzyDown`, `fuzzyUp`, and `fuzzyOpen` in the `listCommand` loop.
+- `../jam/jam_finder/finder/jam_DirectoryListComponent.cpp:10-35` — Extracted `selectNextRow`, `selectPreviousRow`, and `acceptSelection` lambdas and bound `treeDown`/`fuzzyDown`, `treeUp`/`fuzzyUp`, and `openFile`/`fuzzyOpen`.
+- `../eve/Source/layout/default-eve.md:75-79` — Renamed duplicate `fuzzy`-mode row keys (`tree down`, `tree up`, `open file`) to `fuzzy down`, `fuzzy up`, and `fuzzy open`.
+- `../eve/SPEC.md:1017,1155` — Added mode `38 fuzzy` and `Fuzzy down, up` key bindings to match `default-eve.md` and `jam/cast/gui.md`.
+- `~/.config/end/eve/display.md:47-95` — Synced `## keys` with `default-eve.md` (`~/.config/dev/eve/display.md` was updated in Step 3 and later removed during runtime testing).
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [x] Audited by `@Auditor`; all findings resolved and completed `PLAN-text-editor-mode-and-eve-keys.md` deleted.
+
+### Problems Solved
+- **EVE entered `NORMAL` mode when hosted in END.** `TextEditor::bindToProcessor` unconditionally overwrote `terminalModel->state`'s `Id::mode` and `Id::defaultMode` with `normal` from the constructor's local tree, clobbering EVE's `terminal` (`2`) defaults from `parameters.md:103-105`. Guarding with `not terminal.hasProperty (...)` preserves EVE's `terminal` mode while keeping `RunProcessor` working.
+- **Duplicate `## keys` entries in `eve` `display.md`.** `default-eve.md` reused `tree down`, `tree up`, and `open file` across `finder` and `fuzzy` modes, failing `ConfigValidator::getDuplicateKeyFailures` and colliding during `Model::setValuesFrom` overlay. Distinct `FinderCommandId` entries (`fuzzyDown`, `fuzzyUp`, `fuzzyOpen`) give each row a unique key.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261123T181545` — Each daemon instance needs its own settings tree (unchanged).
+
+---
+
 ## Sprint 111: A Tab Rename Wins over the Shell Title ✅
 
 **Date:** 2026-11-24

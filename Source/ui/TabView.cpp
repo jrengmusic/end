@@ -4,8 +4,8 @@
 TabView::TabView (jam::Model& newModel, juce::ValueTree existingState)
     : jam::MatrixComponent (newModel, existingState)
 {
-    setName (jam::Format::toType (Id::tab).toString());
-    model.createAndAddParameter<jam::ParameterText> (state, Id::name, state.getProperty (Id::name).toString());
+    setName (jam::Identifier::toType (Id::tab).toString().toJuceString());
+    model.createAndAddParameter<jam::ParameterText> (state, Id::name, jam::String { state.getProperty (Id::name.toJuceIdentifier()).toString() });
     addChildrenFromState();
 }
 
@@ -18,7 +18,7 @@ void TabView::add()
     focusPane (get (uuid));
 }
 
-void TabView::addPane (const juce::Identifier& edge)
+void TabView::addPane (const jam::Identifier& edge)
 {
     if (edge.isValid())
         split (edge);
@@ -30,7 +30,7 @@ void TabView::addPane (const juce::Identifier& edge)
 
 void TabView::loadPlugin()
 {
-    getFocusedPane().getValueTree().setProperty (Id::plugin, Nexus::getInstance()->getOrCreatePlugin().getFullPathName(), nullptr);
+    getFocusedPane().getValueTree().setProperty (Id::plugin.toJuceIdentifier(), Nexus::getInstance()->getOrCreatePlugin().getFullPathName(), nullptr);
 }
 
 //==============================================================================
@@ -62,19 +62,19 @@ void TabView::setCornerMenus (EditorView& child)
 void TabView::childRemoved (jam::UUID uuid, const juce::ValueTree& row)
 {
     MatrixComponent::childRemoved (uuid, row);
-    Nexus::getInstance()->getSession (jam::UUID { state.getParent().getProperty (Id::id) }).removePlugin (uuid);
+    Nexus::getInstance()->getSession (jam::UUID { state.getParent().getProperty (Id::id.toJuceIdentifier()) }).removePlugin (uuid);
 
     if (getNumChildren() == 0)
         state.getParent().removeChild (state, nullptr);
 }
 
 //==============================================================================
-jam::UUID TabView::join (const juce::Identifier& direction)
+jam::UUID TabView::join (const jam::Identifier& direction)
 {
     return MatrixComponent::join (getFocusedChild(), direction);
 }
 
-void TabView::swap (const juce::Identifier& direction)
+void TabView::swap (const jam::Identifier& direction)
 {
     const auto target { getNeighbour (getFocusedChild(), direction) };
 
@@ -93,7 +93,7 @@ EditorView& TabView::getFocusedPane()
     return get (getFocusedChild());
 }
 
-juce::Identifier TabView::getEdge (const jam::PaneComponent& pane, juce::Point<int> mouseDownPosition, juce::Point<int> offset) const
+jam::Identifier TabView::getEdge (const jam::PaneComponent& pane, juce::Point<int> mouseDownPosition, juce::Point<int> offset) const
 {
     const auto corner { pane.getCorner (mouseDownPosition) };
     const bool horizontal { std::abs (offset.getX()) > std::abs (offset.getY()) };
@@ -106,21 +106,21 @@ juce::Identifier TabView::getEdge (const jam::PaneComponent& pane, juce::Point<i
     return {};
 }
 
-bool TabView::isHorizontal (const juce::Identifier& edge) noexcept
+bool TabView::isHorizontal (const jam::Identifier& edge) noexcept
 {
     return edge == Id::left or edge == Id::right;
 }
 
-bool TabView::isInward (const juce::Identifier& edge, juce::Point<int> offset) const
+bool TabView::isInward (const jam::Identifier& edge, juce::Point<int> offset) const
 {
     const bool horizontal { isHorizontal (edge) };
 
-    return isLow (map::Position::getInstance()->get (edge.toString())) == ((horizontal ? offset.getX() : offset.getY()) > 0);
+    return isLow (map::Position::getInstance()->get (jam::Strings::getView (edge))) == ((horizontal ? offset.getX() : offset.getY()) > 0);
 }
 
-const jam::HashMap<juce::Identifier, juce::CommandID>& TabView::getJoinCommands()
+const jam::HashMap<jam::Identifier, juce::CommandID>& TabView::getJoinCommands()
 {
-    static const jam::HashMap<juce::Identifier, juce::CommandID> joinDirections
+    static const jam::HashMap<jam::Identifier, juce::CommandID> joinDirections
     {
         { Id::left, map::CommandId::joinLeft },
         { Id::bottom, map::CommandId::joinDown },
@@ -220,9 +220,9 @@ void TabView::paintPreview (juce::Graphics& g)
     }
 }
 
-static const juce::String sizeSeparator { " x " };
+static constexpr std::string_view sizeSeparator { " x " };
 
-void TabView::paintSplitPreview (juce::Graphics& g, const juce::Identifier& edge, float position)
+void TabView::paintSplitPreview (juce::Graphics& g, const jam::Identifier& edge, float position)
 {
     const auto focusedBounds { get (getFocusedChild()).getBounds() };
     const bool splitVertical { isHorizontal (edge) };
@@ -232,15 +232,15 @@ void TabView::paintSplitPreview (juce::Graphics& g, const juce::Identifier& edge
     const auto head { splitVertical ? focusedBounds.withRight (splitLine) : focusedBounds.withBottom (splitLine) };
     const auto tail { splitVertical ? focusedBounds.withLeft (splitLine) : focusedBounds.withTop (splitLine) };
 
-    const juce::String message { juce::String (head.getWidth()) + sizeSeparator + juce::String (head.getHeight())
+    const jam::String message { jam::String { head.getWidth() } + sizeSeparator + jam::String { head.getHeight() }
                                  + jam::regionSeparator
-                                 + juce::String (tail.getWidth()) + sizeSeparator + juce::String (tail.getHeight()) };
+                                 + jam::String { tail.getWidth() } + sizeSeparator + jam::String { tail.getHeight() } };
 
     jam::drawMessageOverlay (g, *this, focusedBounds, message, ENDLookAndFeel::getInstance()->getOverlayFont(), splitLine, splitVertical,
-                             ConfigModel::getInstance()->getRowValue (jam::Format::toType (Id::pane), Id::splitLine).toString());
+                             jam::Strings::getView (ConfigModel::getInstance()->getRowValue (jam::Identifier::toType (Id::pane), Id::splitLine).toString()));
 }
 
-void TabView::paintJoinPreview (juce::Graphics& g, const juce::Identifier& edge)
+void TabView::paintJoinPreview (juce::Graphics& g, const jam::Identifier& edge)
 {
     const auto focusedBounds { get (getFocusedChild()).getBounds() };
     const auto target { getNeighbour (getFocusedChild(), edge) };
@@ -250,7 +250,7 @@ void TabView::paintJoinPreview (juce::Graphics& g, const juce::Identifier& edge)
         const auto targetBounds { get (target).getBounds() };
         const auto merged { focusedBounds.getUnion (targetBounds) };
 
-        const juce::String message { juce::String (merged.getWidth()) + sizeSeparator + juce::String (merged.getHeight()) };
+        const jam::String message { jam::String { merged.getWidth() } + sizeSeparator + jam::String { merged.getHeight() } };
 
         jam::drawMessageOverlay (g, *this, targetBounds, message, ENDLookAndFeel::getInstance()->getOverlayFont());
     }

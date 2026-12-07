@@ -4,7 +4,7 @@ static bool isPaneFocused (juce::Component& pane)
 {
     jassert (dynamic_cast<jam::OwnedComponent*> (&pane) != nullptr);
 
-    return static_cast<bool> (static_cast<jam::OwnedComponent&> (pane).getValueTree().getProperty (Id::focus));
+    return static_cast<bool> (static_cast<jam::OwnedComponent&> (pane).getValueTree().getProperty (Id::focus.toJuceIdentifier()));
 }
 
 static juce::Rectangle<float> getPaneArea (const juce::Component& pane, int padding)
@@ -34,7 +34,7 @@ ENDLookAndFeel::~ENDLookAndFeel()
 
 void ENDLookAndFeel::darkModeSettingChanged()
 {
-    const juce::String appearanceName { config.getRowValue (jam::Format::toType (Id::display), Id::appearance) };
+    const jam::String appearanceName { config.getRowValue (jam::Identifier::toType (Id::display), Id::appearance).toString() };
 
     if (map::Appearance::getInstance()->get (appearanceName) == map::Appearance::automatic)
         applyColours();
@@ -43,8 +43,7 @@ void ENDLookAndFeel::darkModeSettingChanged()
 void ENDLookAndFeel::valueTreePropertyChanged (juce::ValueTree& tree,
                                                const juce::Identifier& property)
 {
-    const auto key { ConfigModel::getEventKey (events, tree, property) };
-
+    const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
     if (events.contains (key))
         events.get (key, tree);
 }
@@ -87,7 +86,7 @@ void ENDLookAndFeel::drawTabButton (juce::Graphics& g,
 {
     const auto bounds { applyBarRotation (g, button) };
     const auto state { jam::ButtonSVG::getState (button, isMouseOver, isMouseDown) };
-    const juce::Identifier stateId { map::ButtonState::getInstance()->get (state) };
+    const jam::Identifier stateId { map::ButtonState::getInstance()->get (state).c_str() };
 
     if (graphics.contains (stateId))
         jam::Svg::Flex::paint (g, *this, graphics.at (stateId), bounds);
@@ -102,7 +101,7 @@ void ENDLookAndFeel::drawTabLabel (juce::Graphics& g, juce::Label& label)
         g.setFont (juce::Font { getTabFont() });
         g.setColour (label.findColour (juce::Label::textColourId));
         g.drawText (
-            getTabText (label.getText()), label.getLocalBounds(), juce::Justification::centred);
+            getTabText (jam::Strings::getView (label.getText())).toJuceString(), label.getLocalBounds(), juce::Justification::centred);
     }
 }
 
@@ -122,7 +121,7 @@ juce::Font ENDLookAndFeel::getPopupMenuFont() { return jam::StyleManager::getIns
 int ENDLookAndFeel::getTabBarDepth (const jam::TabbedComponent& tabs) const noexcept
 {
     const float depth { jam::StyleManager::getInstance()->getMetrics<float> (jam::StyleManager::getStyleSheet(), Id::tabDepth) };
-    const bool alwaysVisible { static_cast<bool> (config.getRowValue (jam::Format::toType (Id::tab), Id::alwaysVisible)) };
+    const bool alwaysVisible { static_cast<bool> (config.getRowValue (jam::Identifier::toType (Id::tab), Id::alwaysVisible)) };
     const bool shouldHide { tabs.getNumChildren() <= 1 and not alwaysVisible };
     const int tabBarDepth { juce::roundToInt (juce::Font { getTabFont() }.getHeight() * depth) };
 
@@ -133,16 +132,16 @@ int ENDLookAndFeel::getTabPadding() const { return jam::StyleManager::getInstanc
 
 int ENDLookAndFeel::getTabPosition() const noexcept
 {
-    const juce::String position { config.getRowValue (jam::Format::toType (Id::tab), Id::position) };
+    const jam::String position { config.getRowValue (jam::Identifier::toType (Id::tab), Id::position).toString() };
     return map::Position::getInstance()->get (position);
 }
 
-juce::String ENDLookAndFeel::getTabText (const juce::String& tabName) const
+jam::String ENDLookAndFeel::getTabText (std::string_view tabName) const
 {
-    if (static_cast<bool> (config.getRowValue (jam::Format::toType (Id::tab), Id::uppercase)))
-        return tabName.toUpperCase();
+    if (static_cast<bool> (config.getRowValue (jam::Identifier::toType (Id::tab), Id::uppercase)))
+        return jam::String { tabName }.toUpperCase();
 
-    return tabName;
+    return jam::String { tabName };
 }
 
 //==============================================================================
@@ -163,13 +162,13 @@ juce::Typeface::Ptr ENDLookAndFeel::getTypefaceForFont (const juce::Font& font)
 
     const auto name { font.getTypefaceName() };
     const auto style { font.getTypefaceStyle() };
-    const auto fonts { jam::StyleManager::getInstance()->getConfig (jam::Format::toType (Id::fonts)) };
+    const auto fonts { jam::StyleManager::getInstance()->getConfig (jam::Identifier::toType (Id::fonts)) };
 
     juce::Typeface::Ptr bookTypeface {};
 
     for (const auto& face : fonts)
     {
-        const auto typeface { jam::StyleManager::getInstance()->getFont (face.getType().toString()).getTypeface() };
+        const auto typeface { jam::StyleManager::getInstance()->getFont (jam::Strings::getView (face.getType().toString())).getTypeface() };
         const bool isSameName { typeface->getName().compare (name) == 0 };
 
         if (isSameName and typeface->getStyle().compare (style) == 0)
@@ -202,7 +201,7 @@ int16_t ENDLookAndFeel::getWindowFX() const
 #elif JUCE_WINDOWS
     auto name { jam::StyleManager::getInstance()->getWindowStyleString (Id::win) };
 #else
-    juce::String name;
+    jam::String name;
 #endif
 
     if (map::WindowFX::getInstance()->contains (name))
@@ -267,7 +266,7 @@ void ENDLookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g,
 
 static const char* getMenuItemSVG (int itemID)
 {
-    static const jam::HashMap<int, juce::String> menuItemIcons {
+    static const jam::HashMap<int, jam::String> menuItemIcons {
         { 1, BinaryData::getString (files::splitVerticalNormal) },
         { 2, BinaryData::getString (files::splitHorizontalNormal) },
         { 3, BinaryData::getString (files::joinCellsVerticalNormal) },
@@ -276,7 +275,7 @@ static const char* getMenuItemSVG (int itemID)
         { 6, BinaryData::getString (files::joinCellsHorizontalNormal) }
     };
 
-    if (menuItemIcons.contains (itemID)) return menuItemIcons.at (itemID).toRawUTF8();
+    if (menuItemIcons.contains (itemID)) return menuItemIcons.at (itemID).c_str();
     return nullptr;
 }
 
@@ -462,7 +461,7 @@ void ENDLookAndFeel::drawPaneBackground (juce::Graphics& g, juce::Component& pan
 void ENDLookAndFeel::initialiseStyle()
 {
     styleManager.create (jam::ResourceFetchers { BinaryData::fetcher },
-                         config.getChildWithName (jam::Format::toType (Id::themes)));
+                         config.getChildWithName (jam::Identifier::toType (Id::themes)));
 
     applyColours();
     applyFontStyles();
@@ -473,7 +472,7 @@ void ENDLookAndFeel::initialiseStyle()
 
 void ENDLookAndFeel::applyColours()
 {
-    const juce::String appearanceText { config.getRowValue (jam::Format::toType (Id::display), Id::appearance) };
+    const jam::String appearanceText { config.getRowValue (jam::Identifier::toType (Id::display), Id::appearance).toString() };
 
     jam::StyleManager::getInstance()->setAppearance (jam::StyleManager::getStyleSheet(), *this, appearanceText);
 }
@@ -488,17 +487,17 @@ void ENDLookAndFeel::applyFontStyles()
                                                              jam::StyleManager::getInstance()->getFontsStyle<float> (Id::gamma),
                                                              jam::StyleManager::getInstance()->getFontsStyle<float> (Id::contrast));
 
-    jam::CpuGraphicsEngine::getInstance()->setEmbolden (jam::StyleManager::getInstance()->getFontsStyleString (Id::embolden).equalsIgnoreCase (jam::Format::fromBoolean (true)));
+    jam::CpuGraphicsEngine::getInstance()->setEmbolden (jam::StyleManager::getInstance()->getFontsStyleString (Id::embolden).compareIgnoreCase (jam::String::fromBoolean (true)) == 0);
 }
 
 void ENDLookAndFeel::loadGraphics()
 {
-    jam::HashMap<juce::Identifier, jam::Svg::Flex::Segments> newGraphics;
+    jam::HashMap<jam::Identifier, jam::Svg::Flex::Segments> newGraphics;
 
-    jam::Model::forEachProperty (jam::Model::getChildWithName (config.state, jam::Format::toType (Id::flex)),
-        [this, &newGraphics] (const juce::Identifier& propName, const juce::var& value)
+    jam::Model::forEachProperty (jam::Model::getChildWithName (config.state, jam::Identifier::toType (Id::flex)),
+        [this, &newGraphics] (const jam::Identifier& propName, const juce::var& value)
         {
-            newGraphics.addOrReplace (propName, jam::Svg::Flex::getSegments (value.toString(), colourScheme));
+            newGraphics.addOrReplace (propName, jam::Svg::Flex::getSegments (jam::Strings::getView (value.toString()), colourScheme));
         });
 
     graphics = std::move (newGraphics);
@@ -506,17 +505,17 @@ void ENDLookAndFeel::loadGraphics()
 
 void ENDLookAndFeel::registerEvents()
 {
-    events.add (jam::Format::toType (Id::theme),
-                [this] (const juce::Identifier&, juce::ValueTree&)
+    events.add (jam::Identifier::toType (Id::theme),
+                [this] (const jam::Identifier&, juce::ValueTree&)
                 {
-                    jam::StyleManager::getInstance()->registerStyle (config.getChildWithName (jam::Format::toType (Id::themes)));
+                    jam::StyleManager::getInstance()->registerStyle (config.getChildWithName (jam::Identifier::toType (Id::themes)));
                     applyColours();
                     applyFontStyles();
                     loadGraphics();
                 });
 
-    events.add (jam::Format::toType (Id::appearance),
-                [this] (const juce::Identifier&, juce::ValueTree&)
+    events.add (jam::Identifier::toType (Id::appearance),
+                [this] (const jam::Identifier&, juce::ValueTree&)
                 {
                     applyColours();
                 });

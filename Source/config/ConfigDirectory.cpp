@@ -11,34 +11,34 @@ const juce::File ConfigDirectory::Config::path {
     juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (configDirectoryName)
 };
 
-juce::String ConfigDirectory::Config::getName (int key) noexcept
+jam::String ConfigDirectory::Config::getName (int key) noexcept
 {
-    return jam::Format::toFileName (map::FileConfig::getInstance()->get (key), Extensions::md);
+    return jam::String::toFileName (map::FileConfig::getInstance()->get (key), Extensions::md);
 }
 
-juce::File ConfigDirectory::Config::getPath (juce::StringRef child) noexcept
+juce::File ConfigDirectory::Config::getPath (std::string_view child) noexcept
 {
-    return path.getChildFile (child);
+    return path.getChildFile (jam::String { child }.toJuceString());
 }
 
-juce::String ConfigDirectory::Themes::getName (int key) noexcept
+jam::String ConfigDirectory::Themes::getName (int key) noexcept
 {
-    return jam::Format::toFileName (map::FileThemes::getInstance()->get (key), Extensions::md);
+    return jam::String::toFileName (map::FileThemes::getInstance()->get (key), Extensions::md);
 }
 
-juce::File ConfigDirectory::Themes::getPath (const juce::String& themeName) noexcept
+juce::File ConfigDirectory::Themes::getPath (std::string_view themeName) noexcept
 {
-    return Config::getPath (Id::themes).getChildFile (themeName);
+    return Config::getPath (jam::Strings::getView (Id::themes.toString())).getChildFile (jam::String { themeName }.toJuceString());
 }
 
-juce::String ConfigDirectory::Flex::getName (int key) noexcept
+jam::String ConfigDirectory::Flex::getName (int key) noexcept
 {
-    return jam::Format::toFileName (map::FileFlex::getInstance()->get (key), Extensions::svg);
+    return jam::String::toFileName (map::FileFlex::getInstance()->get (key), Extensions::svg);
 }
 
-juce::File ConfigDirectory::Shaders::getPath (const juce::String& shadersName) noexcept
+juce::File ConfigDirectory::Shaders::getPath (std::string_view shadersName) noexcept
 {
-    return Config::getPath (Id::shaders).getChildFile (shadersName);
+    return Config::getPath (jam::Strings::getView (Id::shaders.toString())).getChildFile (jam::String { shadersName }.toJuceString());
 }
 
 static void addTables (juce::ValueTree target, juce::ValueTree tree)
@@ -52,15 +52,15 @@ static void addTables (juce::ValueTree target, juce::ValueTree tree)
     }
 }
 
-juce::String ConfigDirectory::addFileTables (juce::ValueTree target,
-                                             const jam::Bimap<int>& files,
-                                             const std::function<juce::String (int)>& getName,
-                                             const std::function<juce::File (const juce::String&)>& getFile,
-                                             const std::function<const jam::ConfigDocument& (const juce::String&)>& getDefaultDocument,
-                                             const std::function<juce::String (const juce::String&)>& getDefaultText,
-                                             const std::function<juce::ValueTree (const jam::ConfigDocument&)>& getTree)
+jam::String ConfigDirectory::addFileTables (juce::ValueTree target,
+                                            const jam::Bimap<int>& files,
+                                            const std::function<jam::String (int)>& getName,
+                                            const std::function<juce::File (std::string_view)>& getFile,
+                                            const std::function<const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
+                                            const std::function<jam::String (std::string_view)>& getDefaultText,
+                                            const std::function<juce::ValueTree (const jam::ConfigDocument&)>& getTree)
 {
-    juce::String errors {};
+    jam::String errors {};
 
     for (auto& [key, stem] : files.get())
     {
@@ -77,13 +77,19 @@ juce::String ConfigDirectory::addFileTables (juce::ValueTree target,
             const auto defaultValidation { jam::Document::Validator::isValid (defaultRules, *readDocument) };
 
             if (defaultValidation.wasOk())
+            {
                 addTables (target, getTree (*readDocument));
+            }
             else
-                errors << defaultValidation.getErrorMessage() << juce::String::charToString (Chars::newline);
+            {
+                errors.append (jam::Strings::getView (defaultValidation.getErrorMessage()));
+                jam::Codec::Utf8::appendEncoded (errors, Chars::newline);
+            }
         }
         else
         {
-            errors << jam::ConfigDocument::isValid (file.loadFileAsString(), file.getFullPathName()).getErrorMessage() << juce::String::charToString (Chars::newline);
+            errors.append (jam::Strings::getView (jam::ConfigDocument::isValid (jam::String { file.loadFileAsString() }, jam::String { file.getFullPathName() }).getErrorMessage()));
+            jam::Codec::Utf8::appendEncoded (errors, Chars::newline);
         }
     }
 
@@ -92,8 +98,8 @@ juce::String ConfigDirectory::addFileTables (juce::ValueTree target,
 
 void ConfigDirectory::addDefaultTables (juce::ValueTree target,
                                         const jam::Bimap<int>& files,
-                                        const std::function<juce::String (int)>& getName,
-                                        const std::function<juce::ValueTree (const juce::String&)>& getDefaultTree)
+                                        const std::function<jam::String (int)>& getName,
+                                        const std::function<juce::ValueTree (std::string_view)>& getDefaultTree)
 {
     for (auto& [key, stem] : files.get())
     {

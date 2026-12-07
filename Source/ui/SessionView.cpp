@@ -16,16 +16,16 @@ SessionView::SessionView (jam::Model& newModel, juce::ValueTree sessionState)
 
 void SessionView::add (jam::UUID uuid)
 {
-    juce::ValueTree row { jam::Format::toType (Id::tab) };
-    row.setProperty (Id::id, uuid.value, nullptr);
+    juce::ValueTree row { jam::Identifier::toType (Id::tab).toJuceIdentifier() };
+    row.setProperty (Id::id.toJuceIdentifier(), uuid.value, nullptr);
     state.appendChild (row, nullptr);
 }
 
 void SessionView::valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueTree& child)
 {
-    if (parentTree == state and child.hasType (jam::Format::toType (Id::tab)))
+    if (parentTree == state and child.hasType (jam::Identifier::toType (Id::tab).toJuceIdentifier()))
         addTabView (child);
-    else if (parentTree.hasType (jam::Format::toType (Id::plugin)))
+    else if (parentTree.hasType (jam::Identifier::toType (Id::plugin).toJuceIdentifier()))
         for (const auto& [uuid, tab] : getChildren())
             if (parentTree.isAChildOf (tab->state))
                 setTabName (uuid);
@@ -33,7 +33,7 @@ void SessionView::valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueT
 
 void SessionView::addTabView (const juce::ValueTree& tabRow)
 {
-    const jam::UUID uuid { static_cast<int64_t> (tabRow.getProperty (Id::id)) };
+    const jam::UUID uuid { static_cast<int64_t> (tabRow.getProperty (Id::id.toJuceIdentifier())) };
 
     OwnerComponent::add (uuid, std::make_unique<TabView> (model, tabRow));
 
@@ -41,7 +41,7 @@ void SessionView::addTabView (const juce::ValueTree& tabRow)
     {
         tab->label.onTextChange = [this, uuid, tab]
         {
-            get (uuid).getValueTree().setProperty (Id::name, tab->label.getText(), nullptr);
+            get (uuid).getValueTree().setProperty (Id::name.toJuceIdentifier(), tab->label.getText(), nullptr);
         };
 
         tab->label.onEditorHide = [this, uuid, tab]
@@ -60,9 +60,9 @@ void SessionView::addTabView (const juce::ValueTree& tabRow)
 
 void SessionView::valueTreeChildRemoved (juce::ValueTree& parentTree, juce::ValueTree& child, int)
 {
-    if (parentTree == state and child.hasType (jam::Format::toType (Id::tab)))
+    if (parentTree == state and child.hasType (jam::Identifier::toType (Id::tab).toJuceIdentifier()))
     {
-        OwnerComponent::remove (jam::UUID { static_cast<int64_t> (child.getProperty (Id::id)) });
+        OwnerComponent::remove (jam::UUID { static_cast<int64_t> (child.getProperty (Id::id.toJuceIdentifier())) });
         lookAndFeelChanged();
     }
 }
@@ -93,11 +93,11 @@ void SessionView::valueTreePropertyChanged (juce::ValueTree& tree, const juce::I
 {
     jam::TabbedComponent::valueTreePropertyChanged (tree, property);
 
-    const auto isFocusOrName { (property == Id::name or property == Id::focusedPane)
-                               and (tree.hasType (jam::Format::toType (Id::tab)) or tree.hasType (jam::Format::toType (Id::pane))) };
-    const auto isTerminalTitle { (property == Id::title or property == Id::foregroundProcess or property == Id::cwd)
-                                 and tree.hasType (jam::Format::toType (Id::terminal)) };
-
+    const jam::Identifier propertyId { property };
+    const auto isFocusOrName { (propertyId == Id::name or propertyId == Id::focusedPane)
+                               and (tree.hasType (jam::Identifier::toType (Id::tab).toJuceIdentifier()) or tree.hasType (jam::Identifier::toType (Id::pane).toJuceIdentifier())) };
+    const auto isTerminalTitle { (propertyId == Id::title or propertyId == Id::foregroundProcess or propertyId == Id::cwd)
+                                 and tree.hasType (jam::Identifier::toType (Id::terminal).toJuceIdentifier()) };
     if (isFocusOrName or isTerminalTitle)
     {
         for (const auto& [uuid, child] : getChildren())
@@ -106,15 +106,15 @@ void SessionView::valueTreePropertyChanged (juce::ValueTree& tree, const juce::I
     }
 }
 
-juce::String SessionView::getTabName (const juce::ValueTree& tabState) const
+jam::String SessionView::getTabName (const juce::ValueTree& tabState) const
 {
-    const juce::String rename { tabState.getProperty (Id::name).toString() };
+    const jam::String rename { tabState.getProperty (Id::name.toJuceIdentifier()).toString() };
 
     if (rename.isNotEmpty())
         return rename;
 
     const jam::UUID sourceUuid { static_cast<int64_t> (
-        tabState.getProperty (Id::focusedPane)) };
+        tabState.getProperty (Id::focusedPane.toJuceIdentifier())) };
     const auto sourcePane {
         jam::Model::getChildWithID (tabState, juce::var (sourceUuid.value))
     };
@@ -127,23 +127,23 @@ juce::String SessionView::getTabName (const juce::ValueTree& tabState) const
         {
             for (const auto& id : { Id::title, Id::foregroundProcess })
             {
-                const juce::String paneTitle { terminal.getProperty (id).toString() };
+                const jam::String paneTitle { terminal.getProperty (id.toJuceIdentifier()).toString() };
 
                 if (paneTitle.isNotEmpty())
                     return paneTitle;
             }
 
-            const juce::URL cwd { terminal.getProperty (Id::cwd).toString() };
-            const juce::String directoryName { cwd.isLocalFile() ? cwd.getLocalFile().getFileName() : juce::String {} };
+            const juce::URL cwd { terminal.getProperty (Id::cwd.toJuceIdentifier()).toString() };
+            const jam::String directoryName { cwd.isLocalFile() ? jam::String { cwd.getLocalFile().getFileName() } : jam::String {} };
 
             if (directoryName.isNotEmpty())
                 return directoryName;
         }
 
-        return sourcePane.getProperty (Id::name).toString();
+        return jam::String { sourcePane.getProperty (Id::name.toJuceIdentifier()).toString() };
     }
 
-    return juce::String {};
+    return {};
 }
 
 void SessionView::setTabName (jam::UUID uuid)
@@ -155,7 +155,7 @@ void SessionView::setTabName (jam::UUID uuid)
             const auto name { getTabName (get (uuid).getValueTree()) };
 
             jam::TabbedComponent::setTabName (uuid, name);
-            tab->label.setText (name, juce::dontSendNotification);
+            tab->label.setText (name.toJuceString(), juce::dontSendNotification);
         }
     }
 }

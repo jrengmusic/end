@@ -30,8 +30,8 @@ namespace map
 struct FileConfig : public jam::Bimap<int>
 {
     FileConfig() : jam::Bimap<int> { {
-            { display, juce::String::fromUTF8 ("display") },
-            { keys,    juce::String::fromUTF8 ("keys") },
+            { display, jam::String { "display" } },
+            { keys,    jam::String { "keys" } },
     } } {}
 
     enum value : int
@@ -58,7 +58,7 @@ struct FileConfig : public jam::Bimap<int>
 struct FileThemes : public jam::Bimap<int>
 {
     FileThemes() : jam::Bimap<int> { {
-            { theme, juce::String::fromUTF8 ("theme") },
+            { theme, jam::String { "theme" } },
     } } {}
 
     enum value : int
@@ -83,11 +83,11 @@ struct FileThemes : public jam::Bimap<int>
 struct FileFlex : public jam::Bimap<int>
 {
     FileFlex() : jam::Bimap<int> { {
-            { tabBar,            juce::String::fromUTF8 ("tabBar") },
-            { tabHighlight,      juce::String::fromUTF8 ("tabHighlight") },
-            { tabButtonNormalOn, juce::String::fromUTF8 ("normalOn") },
-            { resizerBar,        juce::String::fromUTF8 ("resizerBar") },
-            { scrollbar,         juce::String::fromUTF8 ("scrollbar") },
+            { tabBar,            jam::String { "tabBar" } },
+            { tabHighlight,      jam::String { "tabHighlight" } },
+            { tabButtonNormalOn, jam::String { "normalOn" } },
+            { resizerBar,        jam::String { "resizerBar" } },
+            { scrollbar,         jam::String { "scrollbar" } },
     } } {}
 
     enum value : int
@@ -120,35 +120,35 @@ namespace map
  * Maps each command-id ordinal to the command name a config `keys` row uses.
  * The key is the juce::CommandID; the value is the row key.
  */
-struct CommandId : public jam::Bimap<int, juce::Identifier>
+struct CommandId : public jam::Bimap<int, jam::Identifier>
 {
-    CommandId() : jam::Bimap<int, juce::Identifier> { {
-            { quit,              juce::Identifier { "quit" } },
-            { closePane,         juce::Identifier { "closePane" } },
-            { closeTerminal,     juce::Identifier { "closeTerminal" } },
-            { closeTerminalPane, juce::Identifier { "closeTerminalPane" } },
-            { loadPlugin,        juce::Identifier { "loadPlugin" } },
-            { reload,            juce::Identifier { "reload" } },
-            { reducePaneWidth,   juce::Identifier { "reducePaneWidth" } },
-            { reducePaneHeight,  juce::Identifier { "reducePaneHeight" } },
-            { expandPaneWidth,   juce::Identifier { "expandPaneWidth" } },
-            { expandPaneHeight,  juce::Identifier { "expandPaneHeight" } },
-            { newTab,            juce::Identifier { "newTab" } },
-            { prevTab,           juce::Identifier { "prevTab" } },
-            { nextTab,           juce::Identifier { "nextTab" } },
-            { splitVertical,     juce::Identifier { "splitVertical" } },
-            { splitHorizontal,   juce::Identifier { "splitHorizontal" } },
-            { joinLeft,          juce::Identifier { "joinLeft" } },
-            { joinDown,          juce::Identifier { "joinDown" } },
-            { joinUp,            juce::Identifier { "joinUp" } },
-            { joinRight,         juce::Identifier { "joinRight" } },
-            { swapLeft,          juce::Identifier { "swapLeft" } },
-            { swapDown,          juce::Identifier { "swapDown" } },
-            { swapUp,            juce::Identifier { "swapUp" } },
-            { swapRight,         juce::Identifier { "swapRight" } },
-            { normal,            juce::Identifier { "normal" } },
-            { prefix,            juce::Identifier { "prefix" } },
-            { open,              juce::Identifier { "open" } },
+    CommandId() : jam::Bimap<int, jam::Identifier> { {
+            { quit,              jam::Identifier { "quit" } },
+            { closePane,         jam::Identifier { "closePane" } },
+            { closeTerminal,     jam::Identifier { "closeTerminal" } },
+            { closeTerminalPane, jam::Identifier { "closeTerminalPane" } },
+            { loadPlugin,        jam::Identifier { "loadPlugin" } },
+            { reload,            jam::Identifier { "reload" } },
+            { reducePaneWidth,   jam::Identifier { "reducePaneWidth" } },
+            { reducePaneHeight,  jam::Identifier { "reducePaneHeight" } },
+            { expandPaneWidth,   jam::Identifier { "expandPaneWidth" } },
+            { expandPaneHeight,  jam::Identifier { "expandPaneHeight" } },
+            { newTab,            jam::Identifier { "newTab" } },
+            { prevTab,           jam::Identifier { "prevTab" } },
+            { nextTab,           jam::Identifier { "nextTab" } },
+            { splitVertical,     jam::Identifier { "splitVertical" } },
+            { splitHorizontal,   jam::Identifier { "splitHorizontal" } },
+            { joinLeft,          jam::Identifier { "joinLeft" } },
+            { joinDown,          jam::Identifier { "joinDown" } },
+            { joinUp,            jam::Identifier { "joinUp" } },
+            { joinRight,         jam::Identifier { "joinRight" } },
+            { swapLeft,          jam::Identifier { "swapLeft" } },
+            { swapDown,          jam::Identifier { "swapDown" } },
+            { swapUp,            jam::Identifier { "swapUp" } },
+            { swapRight,         jam::Identifier { "swapRight" } },
+            { normal,            jam::Identifier { "normal" } },
+            { prefix,            jam::Identifier { "prefix" } },
+            { open,              jam::Identifier { "open" } },
     } } {}
 
     enum value : int

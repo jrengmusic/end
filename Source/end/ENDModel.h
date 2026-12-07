@@ -30,7 +30,7 @@ public:
      *  Any thread — ParameterText::setValue is lock-free.
      *  @param text  Message text to display.
      */
-    void setMessage (const juce::String& text);
+    void setMessage (std::string_view text);
 
 private:
     //==============================================================================

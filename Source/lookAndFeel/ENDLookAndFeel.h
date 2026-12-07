@@ -123,7 +123,7 @@ public:
      *  Reads the uppercase row of the tab table; returns toUpperCase() when set,
      *  identity otherwise. drawTabLabel() calls it for the text it paints.
      */
-    juce::String getTabText (const juce::String& tabName) const override;
+    jam::String getTabText (std::string_view tabName) const override;
 
     /**
      * @brief Resolves the typeface of a font request from the faces of the Id::fonts config table.
@@ -253,10 +253,10 @@ private:
      *
      *  drawTabButton() skips a button state whose entry is absent.
      */
-    jam::HashMap<juce::Identifier, jam::Svg::Flex::Segments> graphics;
+    jam::HashMap<jam::Identifier, jam::Svg::Flex::Segments> graphics;
 
     /**
-     * @brief Event dispatch map keyed by juce::Identifier (property or tree type).
+     * @brief Event dispatch map keyed by jam::Identifier (property or tree type).
      *
      * Populated by registerEvents(). A row child of a config table has no entry of its own,
      * so valueTreePropertyChanged() falls back to the type of its parent table. Handles:

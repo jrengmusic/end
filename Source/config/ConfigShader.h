@@ -25,7 +25,7 @@ public:
     /** @brief Constructs with an empty shader tree of the given type.
      *  @param treeType  Tree type identifier (jam::Format::toType (Id::background) or jam::Format::toType (Id::postProcessing)).
      */
-    explicit ConfigShader (juce::Identifier treeType);
+    explicit ConfigShader (jam::Identifier treeType);
 
     /** @brief Defaulted. The owning ConfigModel destroys this object. */
     ~ConfigShader() override = default;
@@ -49,7 +49,7 @@ public:
      *  @param path  Active shader project name from ConfigModel.
      *  @return      Always empty. This method reports no error.
      */
-    juce::String loadFromPath (const juce::var& path) override;
+    jam::String loadFromPath (const juce::var& path) override;
 
 private:
     //==========================================================================

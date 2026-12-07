@@ -55,7 +55,7 @@ public:
      *
      * @param edge        Edge to split across: Id::left, Id::right, Id::top or Id::bottom. An invalid identifier adds a pane without a split.
      */
-    void addPane (const juce::Identifier& edge);
+    void addPane (const jam::Identifier& edge);
 
     /**
      * @brief Sets the plugin property of the focused pane to the full path of the plugin bundle
@@ -70,12 +70,12 @@ public:
      *  @param direction Edge to join across — Id::left/right/top/bottom.
      *  @return The identity that MatrixComponent::join returns for the focused pane and the direction.
      */
-    jam::UUID join (const juce::Identifier& direction);
+    jam::UUID join (const jam::Identifier& direction);
 
     /** @brief Swaps the focused pane with its neighbour across direction, when one exists.
      *  @param direction Edge to look across — Id::left/right/top/bottom.
      */
-    void swap (const juce::Identifier& direction);
+    void swap (const jam::Identifier& direction);
 
     /** @brief Resolves a child pane by identity.
      *  @param uuid Identity of the pane.
@@ -119,7 +119,7 @@ public:
      *
      * @return The table, keyed by edge. Id::left maps to joinLeft, Id::bottom to joinDown, Id::top to joinUp and Id::right to joinRight.
      */
-    static const jam::HashMap<juce::Identifier, juce::CommandID>& getJoinCommands();
+    static const jam::HashMap<jam::Identifier, juce::CommandID>& getJoinCommands();
 
     /** @brief Minimum drag distance in pixels, either axis, before a corner
      *  drag arms a split/join preview.
@@ -239,14 +239,14 @@ private:
      * @param edge      Edge to split across: Id::left, Id::right, Id::top or Id::bottom.
      * @param position  Split position along the axis of the edge, as a proportion of the focused pane.
      */
-    void paintSplitPreview (juce::Graphics& g, const juce::Identifier& edge, float position);
+    void paintSplitPreview (juce::Graphics& g, const jam::Identifier& edge, float position);
 
     /**
      * @brief Paints the join preview: the cell size of the union of the focused pane and its neighbour across an edge.
      * @param g     Graphics context for this paint pass.
      * @param edge  Edge across which the join looks for the neighbour: Id::left, Id::right, Id::top or Id::bottom.
      */
-    void paintJoinPreview (juce::Graphics& g, const juce::Identifier& edge);
+    void paintJoinPreview (juce::Graphics& g, const jam::Identifier& edge);
 
     /**
      * @brief Returns the edge that a corner drag starts across.
@@ -255,7 +255,7 @@ private:
      * @param offset               Offset of the drag from the mouse-down position.
      * @return `Id::left`, `Id::right`, `Id::top` or `Id::bottom`. An invalid identifier when the drag is below splitDragThreshold or starts off a corner.
      */
-    juce::Identifier getEdge (const jam::PaneComponent& pane, juce::Point<int> mouseDownPosition, juce::Point<int> offset) const;
+    jam::Identifier getEdge (const jam::PaneComponent& pane, juce::Point<int> mouseDownPosition, juce::Point<int> offset) const;
 
     /**
      * @brief Answers whether a corner drag points toward the centre of the pane.
@@ -263,14 +263,14 @@ private:
      * @param offset  Offset of the drag from the mouse-down position.
      * @return True when the drag points toward the centre, which makes a split.
      */
-    bool isInward (const juce::Identifier& edge, juce::Point<int> offset) const;
+    bool isInward (const jam::Identifier& edge, juce::Point<int> offset) const;
 
     /**
      * @brief Answers whether an edge is crossed by a horizontal drag.
      * @param edge  Edge to test.
      * @return True for the left and the right edge.
      */
-    static bool isHorizontal (const juce::Identifier& edge) noexcept;
+    static bool isHorizontal (const jam::Identifier& edge) noexcept;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TabView)

@@ -1,17 +1,17 @@
 #include "end/ENDModel.h"
 
 ENDModel::ENDModel()
-    : jam::Model (jam::Format::toType (Id::end))
+    : jam::Model (jam::Identifier::toType (Id::end))
 {
     static constexpr int maximumMessageLength { 4096 };
 
-    auto overlayRow { getOrCreateChildWithName (jam::Format::toType (Id::overlay)) };
-    createAndAddParameter<jam::ParameterText> (overlayRow, Id::message, juce::String {}, maximumMessageLength);
+    auto overlayRow { getOrCreateChildWithName (jam::Identifier::toType (Id::overlay)) };
+    createAndAddParameter<jam::ParameterText> (overlayRow, Id::message, jam::String {}, maximumMessageLength);
 }
 
-void ENDModel::setMessage (const juce::String& text)
+void ENDModel::setMessage (std::string_view text)
 {
-    auto* param { getParameter<jam::ParameterText> (jam::Format::toType (Id::overlay), Id::message) };
+    auto* param { getParameter<jam::ParameterText> (jam::Identifier::toType (Id::overlay), Id::message) };
     jassert (param != nullptr);
 
     if (param != nullptr)

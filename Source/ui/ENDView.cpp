@@ -1,8 +1,8 @@
 #include "ui/ENDView.h"
 
 ENDView::ENDView()
-    : jam::Model::Component<ENDView> (ENDModel::getInstance()->getChildWithName (jam::Format::toType (Id::window)))
-    , messageOverlay (model.getChildWithName (jam::Format::toType (Id::overlay)), [] { return ENDLookAndFeel::getInstance()->getOverlayFont(); })
+    : jam::Model::Component<ENDView> (ENDModel::getInstance()->getChildWithName (jam::Identifier::toType (Id::window)))
+    , messageOverlay (model.getChildWithName (jam::Identifier::toType (Id::overlay)), [] { return ENDLookAndFeel::getInstance()->getOverlayFont(); })
 {
     setOpaque (false);
 
@@ -26,7 +26,7 @@ ENDView::ENDView()
             setMouseConfig();
 
             addSessions();
-            commandManager->setKeyPresses (config.getChildWithName (jam::Format::toType (Id::keys)));
+            commandManager->setKeyPresses (config.getChildWithName (jam::Identifier::toType (Id::keys)));
         });
 }
 
@@ -62,8 +62,7 @@ bool ENDView::keyPressed (const juce::KeyPress& key, juce::Component*)
 
 void ENDView::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
-    const auto key { ConfigModel::getEventKey (events, tree, property) };
-
+    const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
     if (events.contains (key))
         events.get (key, tree);
 }
@@ -80,7 +79,7 @@ void ENDView::getAllCommands (juce::Array<juce::CommandID>& commands)
 
 void ENDView::getCommandInfo (juce::CommandID commandID, juce::ApplicationCommandInfo& result)
 {
-    jam::CommandManager::setInfo (result, commandId->get (commandID).toString());
+    jam::CommandManager::setInfo (result, jam::Strings::getView (commandId->get (commandID).toString()));
 }
 
 bool ENDView::perform (const InvocationInfo& info)
@@ -95,7 +94,7 @@ bool ENDView::perform (const InvocationInfo& info)
 
 void ENDView::createAndAttachParameters()
 {
-    const auto windowSize { config.getRowValue (jam::Format::toType (Id::display), Id::size) };
+    const auto windowSize { config.getRowValue (jam::Identifier::toType (Id::display), Id::size) };
     const int width { windowSize[0] };
     const int height { windowSize[1] };
 
@@ -111,13 +110,13 @@ void ENDView::createAndAttachParameters()
 
 void ENDView::setViewState (jam::Size<int16_t> size)
 {
-    state.setProperty (Id::size, size.toInt(), nullptr);
+    state.setProperty (Id::size.toJuceIdentifier(), size.toInt(), nullptr);
 }
 
 SessionView* ENDView::getActiveSessionView() const noexcept
 {
     auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
-        jam::Format::toType (Id::sessions), Id::focusedSession) };
+        jam::Identifier::toType (Id::sessions), Id::focusedSession) };
     jassert (focusedSessionParameter != nullptr);
 
     const jam::UUID sessionUuid { focusedSessionParameter->getValue() };
@@ -135,13 +134,13 @@ TabView* ENDView::getActiveTabView() const noexcept
 
 void ENDView::addSessions()
 {
-    const auto sessionsTree { model.getChildWithName (jam::Format::toType (Id::sessions)) };
+    const auto sessionsTree { model.getChildWithName (jam::Identifier::toType (Id::sessions)) };
 
     if (sessionsTree.getNumChildren() == 0)
         nexus.createSession();
 
     for (auto row : sessionsTree)
-        addSessionView (nexus.getSession (jam::UUID { row.getProperty (Id::id) }));
+        addSessionView (nexus.getSession (jam::UUID { row.getProperty (Id::id.toJuceIdentifier()) }));
 
     if (getActiveTabView() == nullptr)
         commandManager->invokeDirectly (map::CommandId::newTab, false);
@@ -149,7 +148,7 @@ void ENDView::addSessions()
 
 void ENDView::addSessionView (Session& session)
 {
-    const jam::UUID sessionUuid { static_cast<int64_t> (session.state.getProperty (Id::id)) };
+    const jam::UUID sessionUuid { static_cast<int64_t> (session.state.getProperty (Id::id.toJuceIdentifier())) };
 
     auto [entry, inserted] = sessions.try_emplace (
         sessionUuid, std::make_unique<SessionView> (model, session.state));
@@ -159,11 +158,11 @@ void ENDView::addSessionView (Session& session)
     addAndMakeVisible (*sessionView);
     attachments.try_emplace (sessionUuid,
                              std::make_unique<jam::Model::Attachment> (*sessionView));
-    sessionView->getValueTree().setProperty (Id::focus, sessionView.get() == getActiveSessionView() ? 1 : 0, nullptr);
+    sessionView->getValueTree().setProperty (Id::focus.toJuceIdentifier(), sessionView.get() == getActiveSessionView() ? 1 : 0, nullptr);
     resized();
 }
 
-void ENDView::addPane (const juce::Identifier& edge)
+void ENDView::addPane (const jam::Identifier& edge)
 {
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::newPane };
@@ -198,7 +197,7 @@ void ENDView::registerTabActions()
                           jam::UUID uuid {};
                           sessionView->add (uuid);
 
-                          const juce::Identifier edge {};
+                          const jam::Identifier edge {};
                           addPane (edge);
                       }
                   });
@@ -223,11 +222,11 @@ void ENDView::registerProfilerActions()
 {
     const auto manifestFile { Nexus::getManifestFile() };
 
-    if (const auto document { jam::ConfigDocument::parse (manifestFile.loadFileAsString(), manifestFile.getFullPathName()) }; document != nullptr)
+    if (const auto document { jam::ConfigDocument::parse (jam::String { manifestFile.loadFileAsString() }, jam::String { manifestFile.getFullPathName() }) }; document != nullptr)
     {
         const auto manifest { document->getValueTree (Id::manifest) };
-        const auto profilerTable { manifest.getChildWithName (jam::Format::toType (Id::profiler)) };
-        const int panes { static_cast<int> (profilerTable[jam::Format::toType (Id::panes)]) };
+        const auto profilerTable { manifest.getChildWithName (jam::Identifier::toType (Id::profiler).toJuceIdentifier()) };
+        const int panes { static_cast<int> (profilerTable[jam::Identifier::toType (Id::panes).toJuceIdentifier()]) };
 
         panePrompt.emplace (Id::panePrompt);
 
@@ -262,7 +261,7 @@ void ENDView::registerJoinActions()
 
 void ENDView::registerSwapActions()
 {
-    static const std::array<std::pair<juce::CommandID, juce::Identifier>, 4> swapDirections {{
+    static const std::array<std::pair<juce::CommandID, jam::Identifier>, 4> swapDirections {{
         { map::CommandId::swapLeft, Id::left },
         { map::CommandId::swapDown, Id::bottom },
         { map::CommandId::swapUp, Id::top },
@@ -282,7 +281,7 @@ void ENDView::registerSwapActions()
 
 void ENDView::registerResizeActions()
 {
-    static const std::array<std::tuple<juce::CommandID, juce::Identifier, PaneResize>, 4> paneResizes {{
+    static const std::array<std::tuple<juce::CommandID, jam::Identifier, PaneResize>, 4> paneResizes {{
         { map::CommandId::reducePaneWidth, Id::width, &TabView::reducePane },
         { map::CommandId::reducePaneHeight, Id::height, &TabView::reducePane },
         { map::CommandId::expandPaneWidth, Id::width, &TabView::expandPane },
@@ -296,7 +295,7 @@ void ENDView::registerResizeActions()
                       {
                           if (auto* tabView { getActiveTabView() })
                           {
-                              const float step { config.getRowValue (jam::Format::toType (Id::display), Id::paneStep) };
+                              const float step { config.getRowValue (jam::Identifier::toType (Id::display), Id::paneStep) };
                               (tabView->*resize) (tabView->getFocusedChild(), axis, step);
                           }
                       });
@@ -323,7 +322,7 @@ void ENDView::registerModeActions()
 
 void ENDView::registerSplitActions()
 {
-    static const std::array<std::pair<juce::CommandID, juce::Identifier>, 2> splitEdges {{
+    static const std::array<std::pair<juce::CommandID, jam::Identifier>, 2> splitEdges {{
         { map::CommandId::splitHorizontal, Id::bottom },
         { map::CommandId::splitVertical, Id::right },
     }};
@@ -379,14 +378,14 @@ void ENDView::registerActions()
 
 void ENDView::registerGraphicsEvents()
 {
-    for (const auto& id : { jam::Format::toType (Id::backgroundOpacity), jam::Format::toType (Id::frameRate), jam::Format::toType (Id::backgroundResolution) })
-        events.add (id, [this] (const juce::Identifier&, juce::ValueTree&) { setBackgroundParams(); });
+    for (const auto& id : { jam::Identifier::toType (Id::backgroundOpacity), jam::Identifier::toType (Id::frameRate), jam::Identifier::toType (Id::backgroundResolution) })
+        events.add (id, [this] (const jam::Identifier&, juce::ValueTree&) { setBackgroundParams(); });
 }
 
 void ENDView::registerMouseEvents()
 {
-    for (const auto& id : { jam::Format::toType (Id::enabled), jam::Format::toType (Id::imouse), jam::Format::toType (Id::orbit), jam::Format::toType (Id::reset) })
-        events.add (id, [this] (const juce::Identifier&, juce::ValueTree&) { setMouseConfig(); });
+    for (const auto& id : { jam::Identifier::toType (Id::enabled), jam::Identifier::toType (Id::imouse), jam::Identifier::toType (Id::orbit), jam::Identifier::toType (Id::reset) })
+        events.add (id, [this] (const jam::Identifier&, juce::ValueTree&) { setMouseConfig(); });
 }
 
 void ENDView::registerEvents()
@@ -394,33 +393,33 @@ void ENDView::registerEvents()
     registerGraphicsEvents();
     registerMouseEvents();
 
-    events.add (jam::Format::toType (Id::keys), [this] (const juce::Identifier&, juce::ValueTree& tree) { commandManager->setKeyPresses (tree.getParent()); });
+    events.add (jam::Identifier::toType (Id::keys), [this] (const jam::Identifier&, juce::ValueTree& tree) { commandManager->setKeyPresses (tree.getParent()); });
 }
 
 void ENDView::setBackground (std::unique_ptr<jam::VulkanShader> shader)
 {
     background.setShader (std::move (shader),
-                          static_cast<float> (config.getRowValue (jam::Format::toType (Id::graphics), Id::backgroundOpacity)),
-                          static_cast<float> (config.getRowValue (jam::Format::toType (Id::graphics), Id::backgroundResolution)),
-                          static_cast<int> (config.getRowValue (jam::Format::toType (Id::graphics), Id::frameRate)));
+                          static_cast<float> (config.getRowValue (jam::Identifier::toType (Id::graphics), Id::backgroundOpacity)),
+                          static_cast<float> (config.getRowValue (jam::Identifier::toType (Id::graphics), Id::backgroundResolution)),
+                          static_cast<int> (config.getRowValue (jam::Identifier::toType (Id::graphics), Id::frameRate)));
 }
 
 void ENDView::setBackgroundParams()
 {
-    background.setParams (static_cast<float> (config.getRowValue (jam::Format::toType (Id::graphics), Id::backgroundOpacity)),
-                          static_cast<float> (config.getRowValue (jam::Format::toType (Id::graphics), Id::backgroundResolution)),
-                          static_cast<int> (config.getRowValue (jam::Format::toType (Id::graphics), Id::frameRate)));
+    background.setParams (static_cast<float> (config.getRowValue (jam::Identifier::toType (Id::graphics), Id::backgroundOpacity)),
+                          static_cast<float> (config.getRowValue (jam::Identifier::toType (Id::graphics), Id::backgroundResolution)),
+                          static_cast<int> (config.getRowValue (jam::Identifier::toType (Id::graphics), Id::frameRate)));
 }
 
 void ENDView::setMouseConfig()
 {
-    const bool enabled { config.getRowValue (jam::Format::toType (Id::mouse), Id::enabled) };
+    const bool enabled { config.getRowValue (jam::Identifier::toType (Id::mouse), Id::enabled) };
     const auto imouseButton { static_cast<map::MouseButton::value> (map::MouseButton::getInstance()->get (
-        config.getRowValue (jam::Format::toType (Id::mouse), Id::imouse).toString())) };
+        jam::Strings::getView (config.getRowValue (jam::Identifier::toType (Id::mouse), Id::imouse).toString()))) };
     const auto orbitButton { static_cast<map::MouseButton::value> (map::MouseButton::getInstance()->get (
-        config.getRowValue (jam::Format::toType (Id::mouse), Id::orbit).toString())) };
+        jam::Strings::getView (config.getRowValue (jam::Identifier::toType (Id::mouse), Id::orbit).toString()))) };
     const auto resetButton { static_cast<map::MouseButton::value> (map::MouseButton::getInstance()->get (
-        config.getRowValue (jam::Format::toType (Id::mouse), Id::reset).toString())) };
+        jam::Strings::getView (config.getRowValue (jam::Identifier::toType (Id::mouse), Id::reset).toString()))) };
 
     background.setMouseConfig (enabled, imouseButton, orbitButton, resetButton);
 }

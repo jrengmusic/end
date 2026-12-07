@@ -5,7 +5,7 @@
 
 static decltype (juce::ComponentPeer::externalKeyPressedCallback) keyPressedCallback { [] (const juce::KeyPress& key) -> bool
 {
-    auto state { ENDModel::getInstance()->getChildWithName (jam::Format::toType (Id::window)) };
+    auto state { ENDModel::getInstance()->getChildWithName (jam::Identifier::toType (Id::window)) };
 
     return jam::SharedInstance<jam::CommandManager>::getInstance()->invokeKey (key, state, true);
 } };
@@ -38,9 +38,9 @@ Nexus::Nexus()
     [[maybe_unused]] const bool isListening { server.beginWaitingForSocket (anyPort, jam::ModelConnection::loopbackAddress) };
     jassert (isListening);
 
-    model.getOrCreateChildWithName (jam::Format::toType (Id::window));
+    model.getOrCreateChildWithName (jam::Identifier::toType (Id::window));
 
-    auto sessionsTree { model.getOrCreateChildWithName (jam::Format::toType (Id::sessions)) };
+    auto sessionsTree { model.getOrCreateChildWithName (jam::Identifier::toType (Id::sessions)) };
     model.createAndAddParameter<jam::Parameter<int64_t>> (
         sessionsTree, Id::focusedSession, jam::UUID::none().value);
 
@@ -109,11 +109,11 @@ void Nexus::addFormats()
     juce::addDefaultFormatsToManager (formatManager);
     formatManager.addFormat (std::make_unique<jam::ClapPluginFormat> (
         extensions,
-        juce::String { ProjectInfo::projectName },
-        juce::String { ProjectInfo::companyName },
-        juce::String { hostUrl },
-        juce::String { ProjectInfo::versionString },
-        ConfigDirectory::Config::getPath (Id::plugins).getFullPathName()));
+        jam::String { ProjectInfo::projectName },
+        jam::String { ProjectInfo::companyName },
+        jam::String { hostUrl },
+        jam::String { ProjectInfo::versionString },
+        jam::String { ConfigDirectory::Config::getPath (jam::Strings::getView (Id::plugins)).getFullPathName() }));
 }
 
 void Nexus::registerEVE()
@@ -130,14 +130,14 @@ void Nexus::registerEVE()
     }
 
 #if JUCE_MAC
-    if (eve.hasFileExtension (files::audioUnitExtension))
+    if (eve.hasFileExtension (files::audioUnitExtension.toString().toJuceString()))
         registerAudioUnit (addBundle (eve));
 #endif
 }
 
 void Nexus::addPluginModule (const juce::File& file)
 {
-    if (pluginModules.addIfNotAlreadyThere (file.getFullPathName()))
+    if (pluginModules.addIfNotAlreadyThere (jam::Strings::getView (file.getFullPathName())))
     {
 #if JUCE_MAC
         addBundle (file);
@@ -159,19 +159,19 @@ Nexus::~Nexus()
 Session& Nexus::createSession()
 {
     jam::UUID sessionUuid;
-    juce::ValueTree row { jam::Format::toType (Id::session) };
-    row.setProperty (Id::id, sessionUuid.value, nullptr);
+    juce::ValueTree row { jam::Identifier::toType (Id::session).toJuceIdentifier() };
+    row.setProperty (Id::id.toJuceIdentifier(), sessionUuid.value, nullptr);
 
     auto [entry, inserted] =
-        sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, model.getChildWithName (jam::Format::toType (Id::sessions)), graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList));
+        sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, model.getChildWithName (jam::Identifier::toType (Id::sessions)), graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList));
     jassert (inserted);
     auto& [key, session] = *entry;
 
-    auto sessionsTree { model.getChildWithName (jam::Format::toType (Id::sessions)) };
+    auto sessionsTree { model.getChildWithName (jam::Identifier::toType (Id::sessions)) };
     sessionsTree.appendChild (session->state, nullptr);
 
     auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
-        jam::Format::toType (Id::sessions), Id::focusedSession) };
+        jam::Identifier::toType (Id::sessions), Id::focusedSession) };
     jassert (focusedSessionParameter != nullptr);
 
     if (jam::UUID { focusedSessionParameter->getValue() } == jam::UUID::none())
@@ -185,7 +185,7 @@ Session& Nexus::getSession (jam::UUID sessionUuid) const { return *sessions.at (
 Session& Nexus::getActiveSession() const
 {
     auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
-        jam::Format::toType (Id::sessions), Id::focusedSession) };
+        jam::Identifier::toType (Id::sessions), Id::focusedSession) };
     jassert (focusedSessionParameter != nullptr);
 
     // Threat: called before the first session exists, while Id::focusedSession holds its 0 default.
@@ -196,7 +196,7 @@ Session& Nexus::getActiveSession() const
 
 juce::ValueTree Nexus::getSessionsState() const
 {
-    auto saved { model.getChildWithName (jam::Format::toType (Id::sessions)).createCopy() };
+    auto saved { model.getChildWithName (jam::Identifier::toType (Id::sessions)).createCopy() };
 
     for (const auto& [sessionUuid, session] : sessions)
         session->setPluginStates (saved);
@@ -206,11 +206,11 @@ juce::ValueTree Nexus::getSessionsState() const
 
 void Nexus::setSessionsState (juce::ValueTree saved)
 {
-    jassert (saved.hasType (jam::Format::toType (Id::sessions)));
+    jassert (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()));
 
-    if (saved.hasType (jam::Format::toType (Id::sessions)))
+    if (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()))
     {
-        auto sessionsTree { model.getChildWithName (jam::Format::toType (Id::sessions)) };
+        auto sessionsTree { model.getChildWithName (jam::Identifier::toType (Id::sessions)) };
 
         while (saved.getNumChildren() > 0)
         {
@@ -218,24 +218,24 @@ void Nexus::setSessionsState (juce::ValueTree saved)
             saved.removeChild (0, nullptr);
             sessionsTree.appendChild (row, nullptr);
 
-            const jam::UUID sessionUuid { static_cast<int64_t> (row.getProperty (Id::id)) };
+            const jam::UUID sessionUuid { static_cast<int64_t> (row.getProperty (Id::id.toJuceIdentifier())) };
             const auto [entry, inserted] { sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, sessionsTree, graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList)) };
             jassert (inserted);
         }
 
-        sessionsTree.setProperty (Id::cwd, saved.getProperty (Id::cwd), nullptr);
+        sessionsTree.setProperty (Id::cwd.toJuceIdentifier(), saved.getProperty (Id::cwd.toJuceIdentifier()), nullptr);
 
         auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
-            jam::Format::toType (Id::sessions), Id::focusedSession) };
+            jam::Identifier::toType (Id::sessions), Id::focusedSession) };
         jassert (focusedSessionParameter != nullptr);
 
-        focusedSessionParameter->setValue (static_cast<int64_t> (saved.getProperty (Id::focusedSession)));
+        focusedSessionParameter->setValue (static_cast<int64_t> (saved.getProperty (Id::focusedSession.toJuceIdentifier())));
     }
 }
 
 const void* Nexus::getExtension (const char* id) const
 {
-    if (auto found { extensions.find (juce::String (id)) }; found != extensions.end())
+    if (auto found { extensions.find (std::string_view { id }) }; found != extensions.end())
     {
         const auto& [key, extension] { *found };
         return extension;
@@ -272,24 +272,24 @@ juce::File Nexus::getOrCreatePlugin (const char* resourceName, const juce::File&
 
 juce::File Nexus::getOrCreatePlugin()
 {
-    static const juce::String pluginsHash { CAST_PLUGINS_HASH };
+    static const jam::String pluginsHash { CAST_PLUGINS_HASH };
 
-    const auto pluginsDirectory { jam::File::getOrCreateDirectory (ConfigDirectory::Config::path, Id::plugins) };
-    const auto stamp { pluginsDirectory.getChildFile (files::pluginsStamp) };
-    const auto isOffloaded { stamp.loadFileAsString().compare (pluginsHash) == 0 };
+    const auto pluginsDirectory { jam::File::getOrCreateDirectory (ConfigDirectory::Config::path, jam::Strings::getView (Id::plugins)) };
+    const auto stamp { pluginsDirectory.getChildFile (files::pluginsStamp.toString().toJuceString()) };
+    const auto isOffloaded { jam::String { stamp.loadFileAsString() }.compare (pluginsHash) == 0 };
     juce::File plugin;
 
     for (int resourceIndex { 0 }; resourceIndex < BinaryData::namedResourceListSize; ++resourceIndex)
     {
         const char* resourceName { BinaryData::namedResourceList[resourceIndex] };
 
-        if (juce::File::createFileWithoutCheckingPath (BinaryData::getNamedResourceOriginalFilename (resourceName)).hasFileExtension (files::archiveExtension))
+        if (juce::File::createFileWithoutCheckingPath (BinaryData::getNamedResourceOriginalFilename (resourceName)).hasFileExtension (files::archiveExtension.toString().toJuceString()))
             plugin = getOrCreatePlugin (resourceName, pluginsDirectory, isOffloaded);
     }
 
     if (not isOffloaded and plugin.exists())
     {
-        [[maybe_unused]] const bool isStamped { stamp.replaceWithText (pluginsHash) };
+        [[maybe_unused]] const bool isStamped { stamp.replaceWithText (pluginsHash.toJuceString()) };
         jassert (isStamped);
     }
 

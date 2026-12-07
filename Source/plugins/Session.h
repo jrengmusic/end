@@ -215,7 +215,7 @@ private:
     jam::HashMap<jam::UUID, juce::AudioProcessorGraph::NodeID> plugins;
 
     /** @brief Handlers keyed by the changed property. registerEvents() fills them. valueTreePropertyChanged() calls the handler of the changed property with the tree. */
-    jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)> events;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)> events;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Session)

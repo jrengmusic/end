@@ -19,7 +19,7 @@ Session::Session (const juce::ValueTree& row,
       formatManager (newFormatManager),
       knownPluginList (newKnownPluginList)
 {
-    model.createAndAddParameter<jam::Parameter<int64_t>> (state, Id::id, static_cast<int64_t> (state.getProperty (Id::id)));
+    model.createAndAddParameter<jam::Parameter<int64_t>> (state, Id::id, static_cast<int64_t> (state.getProperty (Id::id.toJuceIdentifier())));
     registerEvents();
     sessionsState.addListener (this);
     loadPlugins (state);
@@ -36,7 +36,7 @@ bool Session::contains (jam::UUID uuid) const { return plugins.contains (uuid); 
 
 juce::ValueTree Session::getTerminal (const juce::ValueTree& paneRow)
 {
-    return paneRow.getChildWithName (jam::Format::toType (Id::plugin)).getChild (0).getChildWithName (jam::Format::toType (Id::terminal));
+    return paneRow.getChildWithName (jam::Identifier::toType (Id::plugin).toJuceIdentifier()).getChild (0).getChildWithName (jam::Identifier::toType (Id::terminal).toJuceIdentifier());
 }
 
 juce::AudioPluginFormat* Session::getPluginFormat (const juce::AudioPluginFormatManager& formatManager, const juce::File& file)
@@ -58,51 +58,52 @@ juce::AudioPluginFormat* Session::getPluginFormat (const juce::File& file) const
 
 void Session::registerEvents()
 {
-    events.add (Id::plugin, [this] (const juce::Identifier&, juce::ValueTree& tree)
+    events.add (Id::plugin, [this] (const jam::Identifier&, juce::ValueTree& tree)
     {
-        if (tree.hasType (jam::Format::toType (Id::pane)) and tree.isAChildOf (state))
+        if (tree.hasType (jam::Identifier::toType (Id::pane).toJuceIdentifier()) and tree.isAChildOf (state))
         {
-            const jam::UUID uuid { tree.getProperty (Id::id) };
+            const jam::UUID uuid { tree.getProperty (Id::id.toJuceIdentifier()) };
 
             removePlugin (uuid);
-            tree.removeProperty (Id::name, nullptr);
-            tree.removeChild (tree.getChildWithName (jam::Format::toType (Id::plugin)), nullptr);
+            tree.removeProperty (Id::name.toJuceIdentifier(), nullptr);
+            tree.removeChild (tree.getChildWithName (jam::Identifier::toType (Id::plugin).toJuceIdentifier()), nullptr);
             loadPlugin (tree);
         }
     });
 
-    events.add (Id::focus, [this] (const juce::Identifier&, juce::ValueTree& tree)
+    events.add (Id::focus, [this] (const jam::Identifier&, juce::ValueTree tree)
     {
-        if (tree.hasType (jam::Format::toType (Id::pane)) and tree.isAChildOf (state))
+        if (tree.hasType (jam::Identifier::toType (Id::pane).toJuceIdentifier()) and tree.isAChildOf (state))
         {
             auto terminal { getTerminal (tree) };
 
             if (terminal.isValid())
             {
-                terminal.setProperty (Id::focus, tree.getProperty (Id::focus), nullptr);
+                terminal.setProperty (Id::focus.toJuceIdentifier(), tree.getProperty (Id::focus.toJuceIdentifier()), nullptr);
 
-                if (static_cast<bool> (tree.getProperty (Id::focus)))
-                    sessionsState.setProperty (Id::cwd, terminal.getProperty (Id::cwd), nullptr);
+                if (static_cast<bool> (tree.getProperty (Id::focus.toJuceIdentifier())))
+                    sessionsState.setProperty (Id::cwd.toJuceIdentifier(), terminal.getProperty (Id::cwd.toJuceIdentifier()), nullptr);
             }
         }
     });
 
-    events.add (Id::cwd, [this] (const juce::Identifier&, juce::ValueTree& tree)
+    events.add (Id::cwd, [this] (const jam::Identifier&, juce::ValueTree& tree)
     {
-        if (tree.hasType (jam::Format::toType (Id::terminal)) and tree.isAChildOf (state))
+        if (tree.hasType (jam::Identifier::toType (Id::terminal).toJuceIdentifier()) and tree.isAChildOf (state))
         {
             const auto paneRow { tree.getParent().getParent().getParent() };
 
-            if (static_cast<bool> (paneRow.getProperty (Id::focus)))
-                sessionsState.setProperty (Id::cwd, tree.getProperty (Id::cwd), nullptr);
+            if (static_cast<bool> (paneRow.getProperty (Id::focus.toJuceIdentifier())))
+                sessionsState.setProperty (Id::cwd.toJuceIdentifier(), tree.getProperty (Id::cwd.toJuceIdentifier()), nullptr);
         }
     });
 }
 
 void Session::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
 {
-    if (events.contains (property))
-        events.get (property, tree);
+    const jam::Identifier propertyId { property };
+    if (events.contains (propertyId))
+        events.get (propertyId, tree);
 }
 
 void Session::loadPlugin (const juce::ValueTree& paneRow)
@@ -110,7 +111,7 @@ void Session::loadPlugin (const juce::ValueTree& paneRow)
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::sessionPlugin };
 #endif
-    const juce::File file { paneRow.getProperty (Id::plugin).toString() };
+    const juce::File file { paneRow.getProperty (Id::plugin.toJuceIdentifier()).toString() };
     auto* format { getPluginFormat (file) };
 
     if (format != nullptr)
@@ -124,15 +125,15 @@ void Session::loadPlugin (const juce::ValueTree& paneRow)
                                                      [this, paneRow, file] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
             {
                 if (instance == nullptr)
-                    model.setMessage (file.getFullPathName() + Id::diagnosticSeparator + error);
+                    model.setMessage (jam::String { file.getFullPathName() } + Id::diagnosticSeparator + jam::Strings::getView (error));
                 else if (paneRow.isAChildOf (state)
-                         and juce::File { paneRow.getProperty (Id::plugin).toString() } == file)
+                         and juce::File { paneRow.getProperty (Id::plugin.toJuceIdentifier()).toString() } == file)
                     addPlugin (paneRow, std::move (instance));
             });
         }
         else
         {
-            model.setMessage (file.getFullPathName());
+            model.setMessage (jam::Strings::getView (file.getFullPathName()));
         }
     }
 }
@@ -141,7 +142,7 @@ void Session::loadPlugins (const juce::ValueTree& row)
 {
     for (const auto child : row)
     {
-        if (child.hasType (jam::Format::toType (Id::pane)) and child.hasProperty (Id::plugin))
+        if (child.hasType (jam::Identifier::toType (Id::pane).toJuceIdentifier()) and child.hasProperty (Id::plugin.toJuceIdentifier()))
             loadPlugin (child);
 
         loadPlugins (child);
@@ -153,18 +154,18 @@ void Session::addPlugin (juce::ValueTree paneRow, std::unique_ptr<juce::AudioPlu
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::graphNode };
 #endif
-    const jam::UUID uuid { paneRow.getProperty (Id::id) };
+    const jam::UUID uuid { paneRow.getProperty (Id::id.toJuceIdentifier()) };
     instance->enableAllBuses();
 
-    if (paneRow.hasProperty (Id::state))
+    if (paneRow.hasProperty (Id::state.toJuceIdentifier()))
     {
-        const auto* savedState { paneRow.getProperty (Id::state).getBinaryData() };
+        const auto* savedState { paneRow.getProperty (Id::state.toJuceIdentifier()).getBinaryData() };
         jassert (savedState != nullptr);
 
         if (savedState != nullptr)
             instance->setStateInformation (savedState->getData(), static_cast<int> (savedState->getSize()));
 
-        paneRow.removeProperty (Id::state, nullptr);
+        paneRow.removeProperty (Id::state.toJuceIdentifier(), nullptr);
     }
 
     auto plugin { graph.addNode (std::move (instance)) };
@@ -183,15 +184,15 @@ void Session::addPlugin (juce::ValueTree paneRow, std::unique_ptr<juce::AudioPlu
     {
         const auto chunk { juce::ValueTree::readFromData (block.getData(), block.getSize()) };
 
-        if (chunk.hasProperty (Id::id))
+        if (chunk.hasProperty (Id::id.toJuceIdentifier()))
         {
             juce::ValueTree held { chunk.getType() };
-            held.setProperty (Id::id, chunk.getProperty (Id::id), nullptr);
-            paneRow.getOrCreateChildWithName (jam::Format::toType (Id::plugin), nullptr).appendChild (held, nullptr);
+            held.setProperty (Id::id.toJuceIdentifier(), chunk.getProperty (Id::id.toJuceIdentifier()), nullptr);
+            paneRow.getOrCreateChildWithName (jam::Identifier::toType (Id::plugin).toJuceIdentifier(), nullptr).appendChild (held, nullptr);
         }
     }
 
-    paneRow.setProperty (Id::name, processor.getName(), nullptr);
+    paneRow.setProperty (Id::name.toJuceIdentifier(), processor.getName(), nullptr);
 }
 
 void Session::addConnections (juce::AudioProcessorGraph::NodeID pluginId)
@@ -234,9 +235,9 @@ void Session::setPluginStates (juce::ValueTree sessions) const
             juce::MemoryBlock block;
             graph.getNodeForId (nodeId)->getProcessor()->getStateInformation (block);
 
-            paneRow.setProperty (Id::state, juce::var (block), nullptr);
-            paneRow.removeChild (paneRow.getChildWithName (jam::Format::toType (Id::plugin)), nullptr);
-            paneRow.removeProperty (Id::name, nullptr);
+            paneRow.setProperty (Id::state.toJuceIdentifier(), juce::var (block), nullptr);
+            paneRow.removeChild (paneRow.getChildWithName (jam::Identifier::toType (Id::plugin).toJuceIdentifier()), nullptr);
+            paneRow.removeProperty (Id::name.toJuceIdentifier(), nullptr);
         }
     }
 }

@@ -118,7 +118,7 @@ private:
      * @param tabState  The tab's own ValueTree row.
      * @return The resolved name, or an empty string when no source holds a value.
      */
-    juce::String getTabName (const juce::ValueTree& tabState) const;
+    jam::String getTabName (const juce::ValueTree& tabState) const;
 
     /**
      * @brief Writes the name from getTabName() to the tab bar and to the tab label.

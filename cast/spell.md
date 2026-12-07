@@ -27,7 +27,7 @@
 +--------------------+-------------------------------------+
 | @bimap             | jam::Bimap<int>                     |
 +--------------------+-------------------------------------+
-| @bimapIdentifier   | jam::Bimap<int, juce::Identifier>   |
+| @bimapIdentifier   | jam::Bimap<int, jam::Identifier>    |
 +--------------------+-------------------------------------+
 | @semicolon         | ;                                   |
 +--------------------+-------------------------------------+
@@ -150,7 +150,7 @@
 |                                               |                           | - [description]: Config-file section registry.      |                    |
 |                                               |                           | - base: @bimap                                      |                    |
 |                                               |                           | - keyType: int                                      |                    |
-|                                               |                           | - valueType: juce::String                           |                    |
+|                                               |                           | - valueType: jam::String                            |                    |
 |                                               |                           | > > > - [list]: @code:name-entry                    |                    |
 |                                               |                           | > > - [list]: @code:enum-entry                      |                    |
 +-----------------------------------------------+---------------------------+-----------------------------------------------------+--------------------+
@@ -165,7 +165,7 @@
 |                                               |                           | - [description]: Theme-file registry.               |                    |
 |                                               |                           | - base: @bimap                                      |                    |
 |                                               |                           | - keyType: int                                      |                    |
-|                                               |                           | - valueType: juce::String                           |                    |
+|                                               |                           | - valueType: jam::String                            |                    |
 |                                               |                           | > > > - [list]: @code:name-entry                    |                    |
 |                                               |                           | > > - [list]: @code:enum-entry                      |                    |
 +-----------------------------------------------+---------------------------+-----------------------------------------------------+--------------------+
@@ -180,7 +180,7 @@
 |                                               |                           | - [description]: Theme SVG graphics-asset registry. |                    |
 |                                               |                           | - base: @bimap                                      |                    |
 |                                               |                           | - keyType: int                                      |                    |
-|                                               |                           | - valueType: juce::String                           |                    |
+|                                               |                           | - valueType: jam::String                            |                    |
 |                                               |                           | > > > - [list]: @code:bimap-entry                   |                    |
 |                                               |                           | > > - [list]: @code:enum-entry                      |                    |
 +-----------------------------------------------+---------------------------+-----------------------------------------------------+--------------------+
@@ -192,7 +192,7 @@
 |                                               |                           | - [description]: Command-id to command-name map.    |                    |
 |                                               |                           | - base: @bimapIdentifier                            |                    |
 |                                               |                           | - keyType: int                                      |                    |
-|                                               |                           | - valueType: juce::Identifier                       |                    |
+|                                               |                           | - valueType: jam::Identifier                        |                    |
 |                                               |                           | > > > - [list]: @code:identifier-entry              |                    |
 |                                               |                           | > > - [list]: @code:enum-entry                      |                    |
 +-----------------------------------------------+---------------------------+-----------------------------------------------------+--------------------+

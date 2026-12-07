@@ -222,13 +222,13 @@ private:
 #endif
 
     /** @brief Paths of the ENAX plugin modules that addPluginModule() has taken. Each path is held once. */
-    juce::StringArray pluginModules;
+    jam::Strings pluginModules;
 
     /** @brief Model that holds the window row and the sessions tree. The sessions tree holds the focusedSession parameter. */
     ENDModel& model { *ENDModel::getInstance() };
 
     /** @brief Host extensions keyed by identifier. Each value points to the callback or getter that the host reads. */
-    jam::HashMap<juce::String, const void*> extensions;
+    jam::HashMap<jam::String, const void*> extensions;
 
     /** @brief Plugin formats: the default JUCE formats and the CLAP format. */
     juce::AudioPluginFormatManager formatManager;

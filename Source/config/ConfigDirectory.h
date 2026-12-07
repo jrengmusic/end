@@ -48,13 +48,13 @@ public:
          *  @return     @p key's stem, extensioned via @c jam::Format::toFileName
          *              with @c Extensions::md.
          */
-        static juce::String getName (int key) noexcept;
+        static jam::String getName (int key) noexcept;
 
         /** @brief Resolves @p child relative to @c Config::path.
          *  @param child  Child file or directory name.
          *  @return       @c path with @p child appended.
          */
-        static juce::File getPath (juce::StringRef child) noexcept;
+        static juce::File getPath (std::string_view child) noexcept;
 
         /** @brief Config directory name, relative to the user home directory. */
         static inline const char* const configDirectoryName { JUCE_STRINGIFY (CAST_CONFIG_DIRECTORY) };
@@ -71,13 +71,13 @@ public:
          *  @return     @p key's stem, extensioned via @c jam::Format::toFileName
          *              with @c Extensions::md.
          */
-        static juce::String getName (int key) noexcept;
+        static jam::String getName (int key) noexcept;
 
         /** @brief Resolves @p themeName's directory under @c themes/.
          *  @param themeName  Theme directory name.
          *  @return           @c themes/@p themeName under @c Config::path.
          */
-        static juce::File getPath (const juce::String& themeName) noexcept;
+        static juce::File getPath (std::string_view themeName) noexcept;
     };
 
     /** @brief FLEX SVG asset filenames, seeded per theme under @c themes/\<name\>/flex/. */
@@ -88,7 +88,7 @@ public:
          *  @return     @p key's stem, extensioned via @c jam::Format::toFileName
          *              with @c Extensions::svg.
          */
-        static juce::String getName (int key) noexcept;
+        static jam::String getName (int key) noexcept;
     };
 
     /** @brief The @c shaders/ subdirectory holding per-project shader trees. */
@@ -98,7 +98,7 @@ public:
          *  @param shadersName  Shader project directory name.
          *  @return             @c shaders/@p shadersName under @c Config::path.
          */
-        static juce::File getPath (const juce::String& shadersName) noexcept;
+        static juce::File getPath (std::string_view shadersName) noexcept;
     };
 
     /** @brief Appends the children of the tree of each valid file of @p files to @p target.
@@ -121,13 +121,13 @@ public:
      *  @return                    The validation messages of the rejected files, each followed by a newline.
      *                             Empty when every file passes.
      */
-    static juce::String addFileTables (juce::ValueTree target,
-                                       const jam::Bimap<int>& files,
-                                       const std::function<juce::String (int)>& getName,
-                                       const std::function<juce::File (const juce::String&)>& getFile,
-                                       const std::function<const jam::ConfigDocument& (const juce::String&)>& getDefaultDocument,
-                                       const std::function<juce::String (const juce::String&)>& getDefaultText,
-                                       const std::function<juce::ValueTree (const jam::ConfigDocument&)>& getTree);
+    static jam::String addFileTables (juce::ValueTree target,
+                                      const jam::Bimap<int>& files,
+                                      const std::function<jam::String (int)>& getName,
+                                      const std::function<juce::File (std::string_view)>& getFile,
+                                      const std::function<const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
+                                      const std::function<jam::String (std::string_view)>& getDefaultText,
+                                      const std::function<juce::ValueTree (const jam::ConfigDocument&)>& getTree);
 
     /** @brief Appends the children of the tree of the default document of each file of @p files to @p target.
      *
@@ -140,8 +140,8 @@ public:
      */
     static void addDefaultTables (juce::ValueTree target,
                                   const jam::Bimap<int>& files,
-                                  const std::function<juce::String (int)>& getName,
-                                  const std::function<juce::ValueTree (const juce::String&)>& getDefaultTree);
+                                  const std::function<jam::String (int)>& getName,
+                                  const std::function<juce::ValueTree (std::string_view)>& getDefaultTree);
 
     //==========================================================================
     /** @brief Read from disk and overlay into @c state.
@@ -149,7 +149,7 @@ public:
      *               passed by the owning ConfigModel.
      *  @return      Accumulated parse/IO error text; empty when successful.
      */
-    virtual juce::String loadFromPath (const juce::var& path) = 0;
+    virtual jam::String loadFromPath (const juce::var& path) = 0;
 
     /** @brief Writes the default flex assets of the directory to disk, in a subclass that overrides it.
      *

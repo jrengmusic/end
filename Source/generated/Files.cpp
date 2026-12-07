@@ -28,15 +28,15 @@ namespace files
  * stamp in the plugins folder, of the settings file, or of a file extension.
  */
 
-    const juce::String splitVerticalNormal       { juce::String::fromUTF8 ("split_vertical_normal.svg") };
-    const juce::String splitHorizontalNormal     { juce::String::fromUTF8 ("split_horizontal_normal.svg") };
-    const juce::String joinCellsVerticalNormal   { juce::String::fromUTF8 ("join_cells_vertical_normal.svg") };
-    const juce::String joinCellsHorizontalNormal { juce::String::fromUTF8 ("join_cells_horizontal_normal.svg") };
-    const juce::String pluginsStamp              { juce::String::fromUTF8 (".plugins-stamp") };
-    const juce::String archiveExtension          { juce::String::fromUTF8 ("zip") };
-    const juce::String audioUnitExtension        { juce::String::fromUTF8 ("component") };
-    const juce::String settingsFileName          { juce::String::fromUTF8 ("END.settings") };
-    const juce::String themeStyleSheet           { juce::String::fromUTF8 ("style.css") };
+    const jam::Identifier splitVerticalNormal       { "split_vertical_normal.svg" };
+    const jam::Identifier splitHorizontalNormal     { "split_horizontal_normal.svg" };
+    const jam::Identifier joinCellsVerticalNormal   { "join_cells_vertical_normal.svg" };
+    const jam::Identifier joinCellsHorizontalNormal { "join_cells_horizontal_normal.svg" };
+    const jam::Identifier pluginsStamp              { ".plugins-stamp" };
+    const jam::Identifier archiveExtension          { "zip" };
+    const jam::Identifier audioUnitExtension        { "component" };
+    const jam::Identifier settingsFileName          { "END.settings" };
+    const jam::Identifier themeStyleSheet           { "style.css" };
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace files

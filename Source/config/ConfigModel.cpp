@@ -2,19 +2,19 @@
 
 static juce::ValueTree getConfigTree (const jam::ConfigDocument& document)
 {
-    return document.getValueTree (jam::Format::toType (Id::config));
+    return document.getValueTree (jam::Identifier::toType (Id::config));
 }
 
-static const jam::ConfigDocument& getDefaultDocument (const juce::String& fileName)
+static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
 {
-    return *jam::ConfigDocument::getOrCreate (juce::Identifier { fileName });
+    return *jam::ConfigDocument::getOrCreate (jam::Identifier { fileName });
 }
 
 static juce::ValueTree getDefaultConfig()
 {
-    juce::ValueTree config { jam::Format::toType (Id::config) };
+    juce::ValueTree config { jam::Identifier::toType (Id::config).toJuceIdentifier() };
     ConfigDirectory::addDefaultTables (config, *map::FileConfig::getInstance(), ConfigDirectory::Config::getName,
-                                      [] (const juce::String& fileName) { return getConfigTree (getDefaultDocument (fileName)); });
+                                      [] (std::string_view fileName) { return getConfigTree (getDefaultDocument (fileName)); });
 
     return config;
 }
@@ -24,7 +24,7 @@ ConfigModel::ConfigModel()
 {
     state.appendChild (theme.state, nullptr);
 
-    auto graphics { jam::Model::getChildWithName (state, jam::Format::toType (Id::graphics)) };
+    auto graphics { jam::Model::getChildWithName (state, jam::Identifier::toType (Id::graphics)) };
     graphics.appendChild (background.state, nullptr);
     graphics.appendChild (postProcessing.state, nullptr);
 
@@ -32,37 +32,37 @@ ConfigModel::ConfigModel()
     startWatcher();
 }
 
-juce::var ConfigModel::getRowValue (const juce::Identifier& type, const juce::Identifier& name) const noexcept
+juce::var ConfigModel::getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept
 {
-    const auto row { getChildWithName (type).getChildWithName (jam::Format::toType (name)) };
-    const auto appearanceText { jam::Model::getValue<juce::var> (getChildWithName (jam::Format::toType (Id::display)),
-                                                                  jam::Format::toType (Id::appearance)).toString() };
+    const auto row { getChildWithName (type).getChildWithName (jam::Identifier::toType (name).toJuceIdentifier()) };
+    const auto appearanceText { jam::Model::getValue<juce::var> (getChildWithName (jam::Identifier::toType (Id::display)),
+                                                                  jam::Identifier::toType (Id::appearance)).toString() };
 
-    return row.hasProperty (Id::dark) and jam::StyleManager::isDark (appearanceText)
-               ? row.getProperty (Id::dark)
-               : row.getProperty (Id::value);
+    return row.hasProperty (Id::dark.toJuceIdentifier()) and jam::StyleManager::isDark (jam::Strings::getView (appearanceText))
+               ? row.getProperty (Id::dark.toJuceIdentifier())
+               : row.getProperty (Id::value.toJuceIdentifier());
 }
 
 void ConfigModel::saveToPath()
 {
     jam::File::getOrCreateDirectory (
-        ConfigDirectory::Config::path.getParentDirectory(), ConfigDirectory::Config::path.getFileName());
+        ConfigDirectory::Config::path.getParentDirectory(), jam::Strings::getView (ConfigDirectory::Config::path.getFileName()));
 }
 
-juce::String ConfigModel::loadResources (const juce::ValueTree& config)
+jam::String ConfigModel::loadResources (const juce::ValueTree& config)
 {
-    const auto getConfigValue { [&config] (const juce::Identifier& tableType, const juce::Identifier& rowType)
+    const auto getConfigValue { [&config] (const jam::Identifier& tableType, const jam::Identifier& rowType)
     {
         return jam::Model::getValue<juce::var> (jam::Model::getChildWithName (config, tableType), rowType);
     } };
 
-    const auto themeName { getConfigValue (jam::Format::toType (Id::display), jam::Format::toType (Id::theme)) };
+    const auto themeName { getConfigValue (jam::Identifier::toType (Id::display), jam::Identifier::toType (Id::theme)) };
 
     theme.saveToPath (themeName);
 
-    juce::String errors { theme.loadFromPath (themeName) };
-    errors << background.loadFromPath (getConfigValue (jam::Format::toType (Id::graphics), jam::Format::toType (Id::background)));
-    errors << postProcessing.loadFromPath (getConfigValue (jam::Format::toType (Id::graphics), jam::Format::toType (Id::postProcessing)));
+    jam::String errors { theme.loadFromPath (themeName) };
+    errors.append (background.loadFromPath (getConfigValue (jam::Identifier::toType (Id::graphics), jam::Identifier::toType (Id::background))));
+    errors.append (postProcessing.loadFromPath (getConfigValue (jam::Identifier::toType (Id::graphics), jam::Identifier::toType (Id::postProcessing))));
 
     return errors;
 }
@@ -76,19 +76,19 @@ void ConfigModel::loadFromPath()
         saveToPath();
     }
 
-    juce::ValueTree disk { jam::Format::toType (Id::config) };
-    juce::String errors {};
+    juce::ValueTree disk { jam::Identifier::toType (Id::config).toJuceIdentifier() };
+    jam::String errors {};
     {
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::configTables };
 #endif
-        errors << ConfigDirectory::addFileTables (disk,
+        errors.append (ConfigDirectory::addFileTables (disk,
             *map::FileConfig::getInstance(),
             ConfigDirectory::Config::getName,
-            [] (const juce::String& fileName) { return ConfigDirectory::Config::getPath (fileName); },
+            [] (std::string_view fileName) { return ConfigDirectory::Config::getPath (fileName); },
             getDefaultDocument,
-            [] (const juce::String& fileName) { return BinaryData::getString (fileName); },
-            getConfigTree);
+            [] (std::string_view fileName) { return BinaryData::getString (jam::String { fileName }); },
+            getConfigTree));
     }
 
     auto config { getDefaultConfig() };
@@ -101,25 +101,25 @@ void ConfigModel::loadFromPath()
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::configResources };
 #endif
-        errors << loadResources (config);
+        errors.append (loadResources (config));
     }
 
     setValuesFrom (config);
 
-    const juce::String message { errors.isEmpty()
-                                     ? getRowValue (jam::Format::toType (Id::display), Id::successMessage).toString()
-                                     : errors };
+    const jam::String message { errors.isEmpty()
+                                    ? jam::String { getRowValue (jam::Identifier::toType (Id::display), Id::successMessage).toString() }
+                                    : errors };
     appModel.setMessage (message);
 }
 
-juce::Identifier ConfigModel::getEventKey (const Events& events,
+jam::Identifier ConfigModel::getEventKey (const Events& events,
                                            const juce::ValueTree& tree,
-                                           const juce::Identifier& property)
+                                           const jam::Identifier& property)
 {
-    const juce::Identifier typeKey { events.contains (property) ? property : tree.getType() };
+    const jam::Identifier typeKey { events.contains (property) ? property : jam::Identifier { tree.getType() } };
 
     if (events.contains (typeKey)) return typeKey;
-    return tree.getParent().getType();
+    return jam::Identifier { tree.getParent().getType() };
 }
 
 void ConfigModel::startWatcher()
