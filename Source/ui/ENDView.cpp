@@ -26,7 +26,7 @@ ENDView::ENDView()
             setMouseConfig();
 
             addSessions();
-            commandManager->setKeyPresses (config.getChildWithName (jam::Identifier::toType (Id::keys)));
+            commandManager->setKeyPresses (config.getChildWithName (jam::Identifier::toType (Id::keys)), *editorMode);
         });
 }
 
@@ -393,7 +393,7 @@ void ENDView::registerEvents()
     registerGraphicsEvents();
     registerMouseEvents();
 
-    events.add (jam::Identifier::toType (Id::keys), [this] (const jam::Identifier&, juce::ValueTree& tree) { commandManager->setKeyPresses (tree.getParent()); });
+    events.add (jam::Identifier::toType (Id::keys), [this] (const jam::Identifier&, juce::ValueTree& tree) { commandManager->setKeyPresses (tree.getParent(), *editorMode); });
 }
 
 void ENDView::setBackground (std::unique_ptr<jam::VulkanShader> shader)
@@ -413,13 +413,13 @@ void ENDView::setBackgroundParams()
 
 void ENDView::setMouseConfig()
 {
-    const bool enabled { config.getRowValue (jam::Identifier::toType (Id::mouse), Id::enabled) };
-    const auto imouseButton { static_cast<map::MouseButton::value> (map::MouseButton::getInstance()->get (
-        jam::Strings::getView (config.getRowValue (jam::Identifier::toType (Id::mouse), Id::imouse).toString()))) };
-    const auto orbitButton { static_cast<map::MouseButton::value> (map::MouseButton::getInstance()->get (
-        jam::Strings::getView (config.getRowValue (jam::Identifier::toType (Id::mouse), Id::orbit).toString()))) };
-    const auto resetButton { static_cast<map::MouseButton::value> (map::MouseButton::getInstance()->get (
-        jam::Strings::getView (config.getRowValue (jam::Identifier::toType (Id::mouse), Id::reset).toString()))) };
+    const auto mouseRow { jam::Identifier::toType (Id::mouse) };
+    const auto getMouseButton { [this, &mouseRow] (const jam::Identifier& id)
+    {
+        return static_cast<map::MouseButton::value> (mouseButton->get (
+            jam::Strings::getView (config.getRowValue (mouseRow, id).toString())));
+    } };
 
-    background.setMouseConfig (enabled, imouseButton, orbitButton, resetButton);
+    const bool enabled { config.getRowValue (mouseRow, Id::enabled) };
+    background.setMouseConfig (enabled, getMouseButton (Id::imouse), getMouseButton (Id::orbit), getMouseButton (Id::reset));
 }

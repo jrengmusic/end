@@ -2,6 +2,39 @@
 
 ---
 
+## Sprint 114: CommandManager EditorMode Harness Fix and Mouse Config DRY Cleanup ✅
+
+**Date:** 2026-12-09
+**Duration:** one session
+
+### Agents Participated
+- CONDUCTOR: Diagnosed `CommandManager::setKeyPresses` compile error during `jam` verification build, coordinated audit and Doxygen pass, and logged the sprint.
+- Engineer: Added `editorMode` member to `ENDView`, updated `setKeyPresses` call sites, and deduplicated `ENDView::setMouseConfig()`.
+- Auditor (`END Repository Auditor`): Independent audit of `ENDView.{h,cpp}` and entangled callers; reported 1 pre-existing Low DRY finding at `Source/ui/ENDView.cpp:417-422`, resolved.
+- Instrumentalist (`caroline`): Verified `cast/spell.md --debug` build of `EVE.vst` and `END.app` (0 errors, 0 warnings).
+
+### Files Modified (2 total)
+- `Source/ui/ENDView.h:105-106` — added `jam::SharedInstance<map::EditorMode> editorMode { std::in_place };` with Doxygen block.
+- `Source/ui/ENDView.cpp:29,396,414-425` — passed `*editorMode` to `CommandManager::setKeyPresses` and replaced 3x repeated mouse-button lookup in `setMouseConfig()` with a local lambda using `mouseButton->get(...)`.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Fixed `CommandManager::setKeyPresses` 1-argument caller mismatch in `ENDView.cpp:29,396`.
+- Removed 3x duplicated `map::MouseButton` config lookup in `ENDView::setMouseConfig()`.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
 ## Sprint 113: Finder LookAndFeel Ownership, Theme Encapsulation, Split-Pane Focus, TUI ConsoleView Input, and Background Traversal ✅
 
 **Date:** 2026-12-05

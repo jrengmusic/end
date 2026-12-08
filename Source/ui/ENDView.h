@@ -102,6 +102,8 @@ private:
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
     /** @brief Holds a `map::MouseButton` instance, constructed in place. */
     jam::SharedInstance<map::MouseButton> mouseButton { std::in_place };
+    /** @brief Holds a `map::EditorMode` instance, constructed in place. */
+    jam::SharedInstance<map::EditorMode> editorMode { std::in_place };
 
     /** @brief Model that holds the window row, the sessions, and the overlay. */
     ENDModel& model { *ENDModel::getInstance() };
