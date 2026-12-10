@@ -38,7 +38,7 @@ juce::var ConfigModel::getRowValue (const jam::Identifier& type, const jam::Iden
     const auto appearanceText { jam::Model::getValue<juce::var> (getChildWithName (jam::Identifier::toType (Id::display)),
                                                                   jam::Identifier::toType (Id::appearance)).toString() };
 
-    return row.hasProperty (Id::dark.toJuceIdentifier()) and jam::StyleManager::isDark (jam::Strings::getView (appearanceText))
+    return row.hasProperty (Id::dark.toJuceIdentifier()) and jam::StyleSheet::isDark (jam::Strings::getView (appearanceText))
                ? row.getProperty (Id::dark.toJuceIdentifier())
                : row.getProperty (Id::value.toJuceIdentifier());
 }

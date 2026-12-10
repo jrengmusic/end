@@ -64,9 +64,6 @@ public:
      */
     void resized() override;
 
-    /** @brief Lays out the pane again, because the inset of the hosted editor comes from the pane padding of the look and feel. */
-    void lookAndFeelChanged() override;
-
     /**
      * @brief Returns the first command target among the parent components of this pane.
      * @return The parent command target, or nullptr when no parent is a command target.
@@ -112,7 +109,7 @@ private:
      *
      * A drag over the pane focuses the pane. A drop splits the focused pane at the drop edge, then loads the file into the new pane.
      */
-    class DropTarget : public juce::Component,
+    class DropTarget : public jam::Component,
                        public juce::FileDragAndDropTarget
     {
     public:
@@ -162,6 +159,7 @@ private:
      * @param bounds  Editor bounds in the coordinates of the pane, as the local bounds reduced by the inset give them.
      */
     void setEditorBounds (juce::Rectangle<int> bounds);
+    juce::AudioProcessorEditor& getProcessorEditor() const;
 
     /**
      * @brief Returns the session that holds the plugin of this pane.
@@ -221,7 +219,7 @@ private:
     void createProcessorEditor();
 
     /** The hosted plugin editor. It is nullptr until createProcessorEditor() creates one. It is also nullptr after a change of the plugin row, and when the plugin returns no editor. */
-    std::unique_ptr<juce::AudioProcessorEditor> editor;
+    std::unique_ptr<jam::JuceComponent> editor;
 
     /** @brief Handlers of the pane row, keyed by the changed property. registerEvents() fills them, and valueTreePropertyChanged() runs them. */
     jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)> events;

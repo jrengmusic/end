@@ -65,7 +65,7 @@ Application → Config → Nexus → Session → hosted audio plugins (EditorVie
 - **Nexus** (`Source/plugins/Nexus.h`) — host singleton. Owns the sessions Model
   state (`Id::sessions` tree: the `focusedSession` parameter, `Nexus` constructor), the
   plugin format manager, the one audio graph, the ENAX extensions (`Nexus::extensions`) and
-  the `jam::ValueTreeServer` of the lane. Offloads the plugin from BinaryData to
+  the `jam::ModelServer` of the lane. Offloads the plugin from BinaryData to
   `~/.config/end/plugins/` (`Nexus::getOrCreatePlugin`).
 - **Session** — uuid-keyed container of hosted plugin instances for one window's
   session. A write of `Id::plugin` to a PANE row runs `loadPlugin (paneRow)`, which creates
@@ -89,17 +89,15 @@ ENDView                                  ← app surface; key dispatch; register
 
 The Owner/Owned composite is jam's layout law:
 
-- `jam::OwnedComponent` publishes its own bounds to `Id::bounds` and holds the
-  `Id::focus` parameter of its own row (`jam_OwnedComponent.cpp:22-38`). It never
-  reads or writes keyboard focus. The child stays dumb.
+- `jam::OwnedComponent` holds the `Id::focus` parameter of its own row
+  (`jam_OwnedComponent.cpp:32-37`). It never reads or writes keyboard focus.
+  The child stays dumb.
 - `jam::OwnerComponent` owns the focused-child parameter, the one truth of focus.
   Each container has one writer. ARCHITECT: *"ONE PATH, ONE COMMAND ID, ONE LANE, ONE SSOT"*.
-  - Pane: the command `map::MatrixCommandId::focusPane`. `MatrixComponent::perform` writes the
-    pane that holds `InvocationInfo::originatingComponent`. When that pane is already the focused
-    one, it sends the `Id::focus` change of its row again. A click, a pane direction command, a
+  - Pane: `MatrixComponent::focusPane (component)`. It writes the pane that holds the component through `setFocusedChild`. When that pane is already the focused one, it sends the `Id::focus` change of its row again. A click, a pane direction command, a
     split, the survivor of a removed pane, a new pane (`TabView::add`), a file drag
     (`EditorView::DropTarget::fileDragEnter`) and the end of a tab rename
-    (`SessionView::addTabView`) all run `MatrixComponent::focusPane (component)`.
+    (`SessionView::addTabView`) all run `MatrixComponent::focusPane (component)`. The command id returns with the command manager of JAM (`jam/DEBT.md`, `DEBT-20261210T105612`).
   - Tab: `TabbedComponent::changeCallback`, from the tab bar.
 - Focus is told downward only. A child row's `Id::focus` is 1 when the child is
   its owner's focused child and the owner's own row `Id::focus` is 1. The owner writes 0 to the
@@ -122,8 +120,8 @@ Contract points that bind END:
 - Two independent trees: the runtime Model (Nexus-owned sessions state) and the
   config Model. No config values on the runtime tree, no runtime state on the
   config tree.
-- Focus lane: a click in a pane → `MatrixComponent::mouseDown` runs the `focusPane`
-  command, which writes the TAB row's `focusedPane` → the owner tells each pane row
+- Focus lane: a click in a pane → `MatrixComponent::mouseDown` runs `focusPane (component)`,
+  which writes the TAB row's `focusedPane` → the owner tells each pane row
   `Id::focus` 1 or 0 → `Session::registerEvents` (and `EditorView::valueTreeChildAdded` at
   attach) writes `Id::focus` on the attached terminal row, the `Id::focus` event of
   `EditorView` repaints the pane and grabs keyboard focus for the editor when the pane is
@@ -194,12 +192,12 @@ Config data lives in markdown grid tables, parsed by jam_markdown
   ARCHITECT: *"if disk was invalid, rendering never fails ... BUT Validator must show
   error."*
 - **Theme consumers:** the `Id::theme` event runs `StyleManager::registerStyle` on the
-  THEMES tree, then `setAppearance`. Every style read goes through StyleManager
-  (`ENDLookAndFeel.cpp`). ARCHITECT: *"style related `config` always through Style, never
+  THEMES tree, then `setAppearance`. Every style read goes through the default `jam::StyleSheet` of `jam::StyleManager`
+  (`Source/style/ENDStyle.cpp`). ARCHITECT: *"style related `config` always through Style, never
   by poking config directly."*
 - **Pane padding:** the `.metrics` row `--PaneComponent--padding` (`## metrics` `pane
   component padding`) is the one inset of the focused outline and of the hosted editor,
-  which sits inside the outline stroke (`ENDLookAndFeel::getPanePadding`,
+  which sits inside the outline stroke (`getPaneArea` in `ENDStyle.cpp:8-11`,
   `EditorView::resized`).
 - **Constants pipeline:** `cast/*.md` (project-info, identifiers, bimaps, files)
   → `cast cast/spell.md` → `Source/generated/{ProjectInfo,Identifiers,Bimaps,
@@ -209,8 +207,8 @@ Config data lives in markdown grid tables, parsed by jam_markdown
 - **Key bindings** (`keys.md`): each row names a command and its key. The row never
   names a parameter or a command id. `ENDView` is END's one binder: it registers its
   commands and gives the KEYS tree to `jam::CommandManager::setKeyPresses`
-  (`ENDView.cpp:13`, `:32`), again on each KEYS change (`:415`).
-  `jam::CommandManager::invokeKey` is END's one key entry (`ENDView.cpp:55-58`).
+  (`ENDView.cpp:12`, `:32`), again on each KEYS change (`:418`).
+  `jam::CommandManager::invokeKey` is END's one key entry (`ENDView.cpp:80-83`).
   Inside the caller's layer it matches a value of one or two characters as a text
   sequence and a longer value as a key press. The `layer` column names a row's
   layer; an empty cell is the default layer. A row whose name is a layer name
@@ -223,31 +221,27 @@ Config data lives in markdown grid tables, parsed by jam_markdown
 ### 1.4 Rendering — First-Class Vulkan Architecture
 
 Two JAM engines are the rendering authority. Each is a `jam::Instance` and a
-`juce::DeletedAtShutdown` (`jam_CpuGraphicsEngine.h:30-31`,
-`jam_VulkanGraphicsEngine.h:72-74`). `ENDApplication` creates the Vulkan engine at
-init (`VulkanGraphicsEngine::getOrCreate`, `Main.cpp:261`). Its `getOrCreate` creates
-the CPU engine first (`jam_VulkanGraphicsEngine.h:167-170`).
+`juce::DeletedAtShutdown` (`jam_CpuGraphicsEngine.h:31-32`,
+`jam_VulkanGraphicsEngine.h:69-73`). `ENDApplication` creates the Vulkan engine at
+init (`VulkanGraphicsEngine::getOrCreate`, `Main.cpp:388`). Its `getOrCreate` creates
+the CPU engine first (`jam_VulkanGraphicsEngine.h:147-149`).
 
 - **`jam::CpuGraphicsEngine`** owns `jam::Typeface`, `jam::GlyphAtlas`,
-  `jam::GlyphArrangement`, the image loader and the CPU image operations
-  (`jam_CpuGraphicsEngine.h:155-171`).
+  the image loader and the CPU image operations
+  (`jam_CpuGraphicsEngine.h:150-166`).
 - **`jam::VulkanGraphicsEngine`** owns the `jam::VulkanDevice`, the texture, geometry
   and pipeline caches, the image renderers, and one `jam::VulkanGraphics` for each
-  peer (`jam_VulkanGraphicsEngine.h:528-578`).
-- **Context dispatch.** The Vulkan engine sets
-  `juce::ComponentPeer::externalContextFactory` to its `createContext`
-  (`jam_VulkanGraphicsEngine.cpp:18-20`; on Windows only while the GPU is available,
-  `:275-281`). On macOS, `createContext` falls back to the CPU engine's context when
-  it makes no Vulkan context (`jam_VulkanGraphicsEngine.cpp:442-443`). The CPU lane
+  peer (`jam_VulkanGraphicsEngine.h:460-500`).
+- **Context dispatch.** `jam::Desktop` sets `VulkanGraphicsEngine::createContextForHandle` as the primary context factory of `jam::ComponentPeer`, and the CPU engine as the fallback (`jam_Desktop.cpp:19-77`). On macOS, `createContextForHandle` gives the CPU context when it makes no Vulkan context (`jam_VulkanGraphicsEngine.cpp:419-422`). The CPU lane
   draws glyphs through `jam::CpuLowLevelGraphicsContext`
-  (`jam_CpuLowLevelGraphicsContext.h:50-51`).
+  (`jam_CpuLowLevelGraphicsContext.h:5`).
 - **macOS:** MoltenVK (vendored SDK under `Poems/Vulkan/macOS/`), CAMetalLayer
   surface attached once at swapchain creation.
 - **Shader pipeline:** background and post-process shader projects under
   `~/.config/end/shaders/<name>/` (Shadertoy convention; optional `.slangp`
   resource manifest for OBJ mesh + textures). Runtime compilation via shaderc;
   engine templates splice with `@token@` placeholders through
-  `jam::Format::replaceholder` with an explicit at-sign delimiter.
+  `jam::String::replacePlaceholder` with an explicit at-sign delimiter.
 - Paint dispatch is message-thread-synchronous; no dedicated GPU thread.
 
 ### 1.5 Plugin Hosting — JUCE Formats, jam_clap and ENAX
@@ -278,7 +272,7 @@ the CPU engine first (`jam_VulkanGraphicsEngine.h:167-170`).
   `isEND()` (`jam/patch/juce-plugin-host-type-hook.patch`). ARCHITECT: *"we NEED END
   as one of the KNOWN type, this is the SSOT seam"*.
 - **ENAX channel.** END exports one function, `enax_get_extension (const char* id)`
-  (`Main.cpp:29-32`). It returns the `Nexus::extensions` entry for the id, or
+  (`Main.cpp:17-23`). It returns the `Nexus::extensions` entry for the id, or
   nullptr. The ids are the context factory, the peer-deleted callback, the key hook, the
   mouse hook and `enax.server-port`, the address of the lane. A profiler build adds `enax.prompt-painted` and `enax.manifest-file`.
   State never crosses here. ARCHITECT: *"must be cross format. hence this is END's contract
@@ -291,11 +285,11 @@ the CPU engine first (`jam_VulkanGraphicsEngine.h:167-170`).
   daemon."*; *"when END load EVE, EVE's tree attached to END, now it's END's tree. END can
   listen and do whatever, EVE always synced. that's the contract"*; *"ONE SHAPE, ONE PATH, ONE
   LANE, ONE SERIALISATION, ONE SSOT."*
-  - The lane. END is always the IPC server. `Nexus` owns one `jam::ValueTreeServer` on the
+  - The lane. END is always the IPC server. `Nexus` owns one `jam::ModelServer` on the
     tree of `ENDModel`. It listens on the loopback address, on a port that the system gives.
     ARCHITECT: *"END is always IPC server / Daemon is IPC server on background"*. The port
     reaches the plugin through the ENAX extension `enax.server-port`. The ENAX rule `server`
-    connects the plugin's own `jam::ValueTreeConnection`, which syncs the model tree of the
+    connects the plugin's own `jam::ModelConnection`, which syncs the model tree of the
     plugin. The connection is one `juce::InterprocessConnection` and one
     `juce::ValueTreeSynchroniser`. Each change of a tree reaches the other side as the encoded
     change of the synchroniser. The synchroniser does not send a change back to the side that
@@ -304,11 +298,11 @@ the CPU engine first (`jam_VulkanGraphicsEngine.h:167-170`).
     `valueTreeRedirected`. Audio never crosses the lane. Every host-to-plugin value crosses
     this lane. ARCHITECT: *"enax extension or IPC, CHOOSE ONE FOR ALL"*; *"nothing wrong with
     IPC, it's our lane for parameters that is not AudioParameter"*.
-  - Identity. The plugin writes one `jam::UUID` on its model root as `id`. `Session::addPlugin`
+  - Identity. The plugin writes one `jam::UUID` on its model root as `uuid`. `Session::addPlugin`
     reads the raw chunk one time (`getChunkData`). It appends a held row with the type and the
-    `id` of that chunk as the `plugin` child of the pane row. The first message of the
+    `uuid` of that chunk as the `plugin` child of the pane row. The first message of the
     connection is the complete tree of the plugin. The server connection creates its
-    synchroniser first. Then it replaces the held row with the synced tree. A tree with no `id`
+    synchroniser first. Then it replaces the held row with the synced tree. A tree with no `uuid`
     goes under the root of END's tree. Every reaction is a `juce::ValueTree::Listener` event.
     ARCHITECT: *"why dont we trust ValueTreeSynchroniser? ValuTree::Listener?"*.
   - END to plugin. At the attach, `EditorView::valueTreeChildAdded` writes on the attached
@@ -324,13 +318,12 @@ the CPU engine first (`jam_VulkanGraphicsEngine.h:167-170`).
   its standalone contract. ARCHITECT: *"as standalone, plugins that loaded into
   whatever known hosts other than END, EVE SPEC CONTRACT must stands as is"*.
 - **Keys.** The key hook gives END every key before the plugin's components
-  (`jam/patch/juce-key-pressed-hook.patch:21-23`, `Nexus.cpp:6-15`). The `engine` rule
+  (`jam_ComponentPeer.cpp:349-354`, `Nexus.cpp:10-15`). The `engine` rule
   installs the key and mouse hooks with the other peer hooks
-  (`jam_ENAXClientExtensions.cpp:9-31`). Under END, the plugin's `keys` rule removes
+  (`jam_ENAXClientExtensions.cpp:9-29`). Under END, `EVEView::getViewDefaultKeys` removes
   the text editor's `normal`, `prefix` and `open` rows
-  (`jam_ENAXClientExtensions.cpp:33-39`), so the hosted text editor holds no layer
-  binding; END's prefix layer and its `normal` and `open` commands drive the mode. The plugin's concrete editor applies the rule to the text
-  editor's defaults before it binds (`EVEView::getViewDefaultKeys`). ARCHITECT: *"when EVE (with
+  (`EVEView.cpp:739-747`), so the hosted text editor holds no layer
+  binding; END's prefix layer and its `normal` and `open` commands drive the mode. ARCHITECT: *"when EVE (with
   its TextEditor) hosted in END, it SHOULD NOT register any keyboard shortcut for any
   state-command, BUT we KEPT the state machine"*.
 - **Close.** The close key closes in this order: the plugin's markdown view, then the pane,
@@ -344,7 +337,7 @@ the CPU engine first (`jam_VulkanGraphicsEngine.h:167-170`).
   `EditorView::valueTreeChildAdded` writes the current value. END gives keyboard focus to the
   editor of the pane (`EditorView::registerEvents`, the `Id::focus` event). A new EVE editor that
   becomes showing while its row is on grabs keyboard focus (`EVEView::parentHierarchyChanged`),
-  and passes it to its default component (`EVEView::focusGained`). The plugin never
+  and passes it to its default component (`PluginEditor::focusGained`). The plugin never
   decides focus itself. ARCHITECT: *"when hosted at END the FOCUS parameter always
   being told by END always sync with Pane focus … Plugin doesnt grab its own focus,
   only being told"*.
@@ -356,8 +349,8 @@ and plugin content. Under END, the ENAX `engine` rule gives the plugin END's con
 factory, peer-deleted, key and mouse callbacks, so the plugin paints through END's
 engine. Outside
 END, the plugin creates its own `VulkanGraphicsEngine`
-(`jam_PluginEditorLayout.h:139-143`). Each binary keeps its own CPU engine
-(`jam_PluginEditorLayout.h:137`).
+(`jam_PluginEditorLayout.h:198-202`). Each binary keeps its own CPU engine
+(`jam_PluginEditorLayout.h:195`).
 
 ### 1.7 Plugin State and Tab Names
 
@@ -440,8 +433,8 @@ lifecycle either live and die with the app, or running on bg"*.
     detached child (`jam::ChildProcess::startDetached`), and quits. The server is never the
     process that the system launched. The server starts `Nexus`, writes its port to the
     `port` key of `END.settings`, takes the lock for its life, and builds its window.
-  - The lock is held. The launch reads the port, connects a `jam::ValueTreeConnection` on its
-    own `ENDModel` tree, and quits. The root of that tree is `end`, with no `id`, so the
+  - The lock is held. The launch reads the port, connects a `jam::ModelConnection` on its
+    own `ENDModel` tree, and quits. The root of that tree is `end`, with no `uuid`, so the
     server puts it under the root of END's tree. `ENDApplication::valueTreeChildAdded` sees
     that `end` child. It builds the window if none exists, shows the Dock icon, and brings the
     process to the front.
@@ -457,11 +450,11 @@ lifecycle either live and die with the app, or running on bg"*.
 - **Commands.** A command id is a callback id, owned by the owner of the state that
   its callback changes. `commandManager` is the one registry of operations. ARCHITECT:
   *"commandManager is the SSOT of `operation`."* END's ids are `map::CommandId`
-  (`cast/bimaps.md:58-99`). `ENDView::perform` dispatches through its `commands` table,
+  (`cast/bimaps.md:58-96`). `ENDView::perform` dispatches through its `commands` table,
   keyed by `juce::CommandID`. Each operation goes through `invokeDirectly`, from a key, a menu,
   a gesture or a Model row. The pane focus commands are `map::MatrixCommandId`
-  (`jam/cast/gui.md:226-242`), and `MatrixComponent::perform` runs them
-  (`jam_MatrixComponent.cpp:385-398`). Every command of `map::CommandId` has a table entry,
+  (`jam/cast/gui.md:357-374`), and `MatrixComponent::perform` runs them
+  (`jam_MatrixComponent.cpp:377-393`). Every command of `map::CommandId` has a table entry,
   except `prefix`: a layer-entry row enters its layer in `invokeKey` and is never performed.
 - Workspace verbs: `newTab`, `addPane` (split by edge or append), `closeTerminal`, `closePane`
   (pane → tab → window cascade), `closeTerminalPane`, `splitVertical`/`splitHorizontal`, pane

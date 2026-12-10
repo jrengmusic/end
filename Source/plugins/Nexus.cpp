@@ -3,22 +3,26 @@
 #include <AudioToolbox/AudioToolbox.h>
 #endif
 
-static decltype (juce::ComponentPeer::externalKeyPressedCallback) keyPressedCallback { [] (const juce::KeyPress& key) -> bool
+static const jam::ComponentPeer::HostContextFactory contextFactory { &jam::VulkanGraphicsEngine::createContextForHandle };
+
+static void (* const peerDeletedCallback) (void*) { [] (void* nativeHandle) { jam::VulkanGraphicsEngine::getInstance()->removePeer (nativeHandle); } };
+
+static bool (* const keyPressedCallback) (const jam::KeyPress&) { [] (const jam::KeyPress& key) -> bool
 {
     auto state { ENDModel::getInstance()->getChildWithName (jam::Identifier::toType (Id::window)) };
 
     return jam::SharedInstance<jam::CommandManager>::getInstance()->invokeKey (key, state, true);
 } };
 
-static decltype (juce::ComponentPeer::externalMouseEventCallback) mouseEventCallback { [] (juce::MouseInputSource::InputSourceType type, juce::Point<float> position, juce::ModifierKeys modifiers, float pressure, float orientation, juce::int64 time, juce::PenDetails pen, int touchIndex)
+static void (* const mouseEventCallback) (juce::Point<float>, jam::ModifierKeys, juce::Time) { [] (juce::Point<float> position, jam::ModifierKeys modifiers, juce::Time time)
 {
-    auto& desktop { juce::Desktop::getInstance() };
+    auto& desktop { jam::Desktop::getInstance() };
     auto* componentAtPosition { desktop.findComponentAt (position.roundToInt()) };
 
-    if (auto* component { componentAtPosition != nullptr ? componentAtPosition : desktop.getMainMouseSource().getComponentUnderMouse() })
+    if (auto* component { componentAtPosition != nullptr ? componentAtPosition : jam::Component::findByUUID (desktop.getMouseInputSource().getComponentUnderMouse()) }; component != nullptr)
     {
-        if (auto* peer { component->getPeer() })
-            peer->handleMouseEvent (type, peer->globalToLocal (position), modifiers, pressure, orientation, time, pen, touchIndex);
+        if (auto* peer { component->getPeer() }; peer != nullptr)
+            desktop.getMouseInputSource().handleEvent (*peer, peer->globalToLocal (position), modifiers, time);
     }
 } };
 
@@ -36,7 +40,7 @@ Nexus::Nexus()
     registerExtensions();
 
     [[maybe_unused]] const bool isListening { server.beginWaitingForSocket (anyPort, jam::ModelConnection::loopbackAddress) };
-    jassert (isListening);
+    assert (isListening);
 
     model.getOrCreateChildWithName (jam::Identifier::toType (Id::window));
 
@@ -93,8 +97,8 @@ void Nexus::handleAsyncUpdate()
 
 void Nexus::registerExtensions()
 {
-    extensions.try_emplace (Id::enaxContextFactory, &juce::ComponentPeer::externalContextFactory);
-    extensions.try_emplace (Id::enaxPeerDeleted, &juce::ComponentPeer::externalPeerDeletedCallback);
+    extensions.try_emplace (Id::enaxContextFactory, &contextFactory);
+    extensions.try_emplace (Id::enaxPeerDeleted, &peerDeletedCallback);
     extensions.try_emplace (Id::enaxKeyPressed, &keyPressedCallback);
     extensions.try_emplace (Id::enaxMouseEvent, &mouseEventCallback);
     extensions.try_emplace (Id::enaxServerPort, &serverPortGetter);
@@ -160,11 +164,11 @@ Session& Nexus::createSession()
 {
     jam::UUID sessionUuid;
     juce::ValueTree row { jam::Identifier::toType (Id::session).toJuceIdentifier() };
-    row.setProperty (Id::id.toJuceIdentifier(), sessionUuid.value, nullptr);
+    row.setProperty (Id::uuid.toJuceIdentifier(), sessionUuid.value, nullptr);
 
     auto [entry, inserted] =
         sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, model.getChildWithName (jam::Identifier::toType (Id::sessions)), graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList));
-    jassert (inserted);
+    assert (inserted);
     auto& [key, session] = *entry;
 
     auto sessionsTree { model.getChildWithName (jam::Identifier::toType (Id::sessions)) };
@@ -172,7 +176,7 @@ Session& Nexus::createSession()
 
     auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
         jam::Identifier::toType (Id::sessions), Id::focusedSession) };
-    jassert (focusedSessionParameter != nullptr);
+    assert (focusedSessionParameter != nullptr);
 
     if (jam::UUID { focusedSessionParameter->getValue() } == jam::UUID::none())
         focusedSessionParameter->setValue (sessionUuid.value);
@@ -186,10 +190,10 @@ Session& Nexus::getActiveSession() const
 {
     auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
         jam::Identifier::toType (Id::sessions), Id::focusedSession) };
-    jassert (focusedSessionParameter != nullptr);
+    assert (focusedSessionParameter != nullptr);
 
     // Threat: called before the first session exists, while Id::focusedSession holds its 0 default.
-    jassert (jam::UUID { focusedSessionParameter->getValue() } != jam::UUID::none());
+    assert (jam::UUID { focusedSessionParameter->getValue() } != jam::UUID::none());
 
     return getSession (jam::UUID (focusedSessionParameter->getValue()));
 }
@@ -206,9 +210,9 @@ juce::ValueTree Nexus::getSessionsState() const
 
 void Nexus::setSessionsState (juce::ValueTree saved)
 {
-    jassert (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()));
+    assert (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()));
 
-    if (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()))
+    if (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()) and saved.getChild (0).hasProperty (Id::uuid.toJuceIdentifier()))
     {
         auto sessionsTree { model.getChildWithName (jam::Identifier::toType (Id::sessions)) };
 
@@ -218,16 +222,16 @@ void Nexus::setSessionsState (juce::ValueTree saved)
             saved.removeChild (0, nullptr);
             sessionsTree.appendChild (row, nullptr);
 
-            const jam::UUID sessionUuid { static_cast<int64_t> (row.getProperty (Id::id.toJuceIdentifier())) };
+            const jam::UUID sessionUuid { static_cast<int64_t> (row.getProperty (Id::uuid.toJuceIdentifier())) };
             const auto [entry, inserted] { sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, sessionsTree, graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList)) };
-            jassert (inserted);
+            assert (inserted);
         }
 
         sessionsTree.setProperty (Id::cwd.toJuceIdentifier(), saved.getProperty (Id::cwd.toJuceIdentifier()), nullptr);
 
         auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
             jam::Identifier::toType (Id::sessions), Id::focusedSession) };
-        jassert (focusedSessionParameter != nullptr);
+        assert (focusedSessionParameter != nullptr);
 
         focusedSessionParameter->setValue (static_cast<int64_t> (saved.getProperty (Id::focusedSession.toJuceIdentifier())));
     }
@@ -265,7 +269,7 @@ juce::File Nexus::getOrCreatePlugin (const char* resourceName, const juce::File&
         return plugin;
 
     const auto unpacked { zip.uncompressTo (pluginsDirectory, true) };
-    jassert (unpacked.wasOk());
+    assert (unpacked.wasOk());
 
     return unpacked.wasOk() ? plugin : juce::File {};
 }
@@ -290,7 +294,7 @@ juce::File Nexus::getOrCreatePlugin()
     if (not isOffloaded and plugin.exists())
     {
         [[maybe_unused]] const bool isStamped { stamp.replaceWithText (pluginsHash.toJuceString()) };
-        jassert (isStamped);
+        assert (isStamped);
     }
 
     return plugin;
@@ -308,7 +312,7 @@ static void registerAudioComponent (CFBundleRef bundle, CFDictionaryRef entry)
     const auto factoryName { static_cast<CFStringRef> (CFDictionaryGetValue (entry, CFSTR ("factoryFunction"))) };
     const auto factory { reinterpret_cast<AudioComponentFactoryFunction> (
         CFBundleGetFunctionPointerForName (bundle, factoryName)) };
-    jassert (factory != nullptr);
+    assert (factory != nullptr);
 
     const AudioComponentDescription description {
         getOSType (entry, CFSTR ("type")),
@@ -334,10 +338,10 @@ CFBundleRef Nexus::addBundle (const juce::File& pluginFile)
             static_cast<CFIndex> (pluginFile.getFullPathName().getNumBytesAsUTF8()),
             true),
         CFRelease };
-    jassert (url != nullptr);
+    assert (url != nullptr);
 
     bundles.emplace_back (CFBundleCreate (kCFAllocatorDefault, url.get()), CFRelease);
-    jassert (bundles.back() != nullptr);
+    assert (bundles.back() != nullptr);
 
     return bundles.back().get();
 }
@@ -346,7 +350,7 @@ void Nexus::registerAudioUnit (CFBundleRef bundle)
 {
     const auto audioComponents { static_cast<CFArrayRef> (
         CFBundleGetValueForInfoDictionaryKey (bundle, CFSTR ("AudioComponents"))) };
-    jassert (audioComponents != nullptr);
+    assert (audioComponents != nullptr);
 
     for (CFIndex i { 0 }; i < CFArrayGetCount (audioComponents); ++i)
         registerAudioComponent (bundle, static_cast<CFDictionaryRef> (CFArrayGetValueAtIndex (audioComponents, i)));

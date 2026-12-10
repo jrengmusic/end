@@ -3,7 +3,7 @@
 #include "config/ConfigModel.h"
 #include "end/ENDModel.h"
 #include "ui/ENDView.h"
-#include "lookAndFeel/ENDLookAndFeel.h"
+#include "style/ENDStyle.h"
 #include "generated/Generated.h"
 #include "plugins/Nexus.h"
 
@@ -48,7 +48,7 @@ private:
     jam::SharedInstance<jam::SharedDocuments> documents { std::in_place };
     ENDModel model;
     ConfigModel config;
-    ENDLookAndFeel lookAndFeel;
+    ENDStyle style;
 
     //==============================================================================
     /**

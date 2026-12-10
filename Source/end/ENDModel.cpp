@@ -12,7 +12,7 @@ ENDModel::ENDModel()
 void ENDModel::setMessage (std::string_view text)
 {
     auto* param { getParameter<jam::ParameterText> (jam::Identifier::toType (Id::overlay), Id::message) };
-    jassert (param != nullptr);
+    assert (param != nullptr and "ENDModel::setMessage: the overlay holds the message parameter");
 
     if (param != nullptr)
         param->setValue (text);

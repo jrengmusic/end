@@ -45,7 +45,7 @@ EditorView::~EditorView()
     state.removeListener (this);
 
     if (editor != nullptr)
-        editor->processor.editorBeingDeleted (editor.get());
+        getProcessorEditor().processor.editorBeingDeleted (&getProcessorEditor());
 }
 
 void EditorView::resized()
@@ -53,18 +53,15 @@ void EditorView::resized()
     jam::PaneComponent::resized();
     dropTarget.setBounds (getLocalBounds());
 
-    const jam::UUID uuid { state.getProperty (Id::id.toJuceIdentifier()) };
+    const jam::UUID uuid { state.getProperty (Id::uuid.toJuceIdentifier()) };
     auto& session { getSession() };
 
     if (session.contains (uuid))
     {
-        jassert (dynamic_cast<jam::StyleCustom*> (&getLookAndFeel()) != nullptr);
-
         constexpr float outlineSides { 2.0f };
 
-        const int inset { juce::roundToInt (
-            static_cast<float> (static_cast<jam::StyleCustom&> (getLookAndFeel()).getPanePadding())
-            + outlineSides * jam::PaneComponent::lineThickness) };
+        const auto& style { getStyle() };
+        const int inset { jam::toInt (style.getMetric<float> (Id::paneComponentPadding) + outlineSides * style.getMetric<float> (Id::paneComponentLineThickness)) };
 
         const auto bounds { getLocalBounds().reduced (inset) };
         auto terminal { Session::getTerminal (state) };
@@ -106,19 +103,24 @@ void EditorView::DropTarget::filesDropped (const juce::StringArray& files, int x
 
 void EditorView::setEditorBounds (juce::Rectangle<int> bounds)
 {
-    jassert (editor != nullptr);
+    assert (editor != nullptr);
 
-    if (editor->isResizable())
+    if (getProcessorEditor().isResizable())
         editor->setBounds (bounds);
     else
         editor->setTopLeftPosition (bounds.getPosition());
 }
 
-void EditorView::lookAndFeelChanged() { resized(); }
+juce::AudioProcessorEditor& EditorView::getProcessorEditor() const
+{
+    assert (editor != nullptr);
+
+    return static_cast<juce::AudioProcessorEditor&> (editor->getContent());
+}
 
 juce::ApplicationCommandTarget* EditorView::getNextCommandTarget()
 {
-    return findFirstTargetParentComponent();
+    return findParentComponentOfClass<juce::ApplicationCommandTarget>();
 }
 
 void EditorView::getAllCommands (juce::Array<juce::CommandID>& commands)
@@ -155,7 +157,7 @@ bool EditorView::perform (const InvocationInfo& info)
                            [] (const juce::CommandID&, EditorView& pane)
                            {
                                pane.findParentComponentOfClass<jam::OwnerComponent>()->remove (
-                                   jam::UUID { pane.state.getProperty (Id::id.toJuceIdentifier()) });
+                                   jam::UUID { pane.state.getProperty (Id::uuid.toJuceIdentifier()) });
                            });
 
                 table.add (map::CommandId::closeTerminalPane,
@@ -210,7 +212,7 @@ void EditorView::registerEvents()
                     {
                         if (editor != nullptr)
                         {
-                            editor->processor.editorBeingDeleted (editor.get());
+                            getProcessorEditor().processor.editorBeingDeleted (&getProcessorEditor());
                             editor.reset();
                         }
                     }
@@ -274,18 +276,21 @@ void EditorView::valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueTr
 
 void EditorView::createProcessorEditor()
 {
-    const jam::UUID uuid { state.getProperty (Id::id.toJuceIdentifier()) };
+    const jam::UUID uuid { state.getProperty (Id::uuid.toJuceIdentifier()) };
     auto& session { getSession() };
 
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::paneEditor };
 #endif
-    editor.reset (session.getPlugin (uuid).createEditorAndMakeActive());
-    addAndMakeVisible (editor.get());
-    dropTarget.toFront (false);
+    std::unique_ptr<juce::Component> processorEditor { session.getPlugin (uuid).createEditorAndMakeActive() };
 
-    if (editor != nullptr)
+    if (processorEditor != nullptr)
+    {
+        editor = std::make_unique<jam::JuceComponent> (std::move (processorEditor));
         editor->setMouseClickGrabsKeyboardFocus (false);
+        addAndMakeVisible (*editor);
+        dropTarget.toFront (false);
+    }
 
     events.get (Id::focus, state);
 }
@@ -293,8 +298,8 @@ void EditorView::createProcessorEditor()
 Session& EditorView::getSession() const
 {
     const auto sessionState { findAncestorRow (state, jam::Identifier::toType (Id::session)) };
-    jassert (sessionState.isValid());
+    assert (sessionState.isValid());
 
-    const jam::UUID sessionUuid { sessionState.getProperty (Id::id.toJuceIdentifier()) };
+    const jam::UUID sessionUuid { sessionState.getProperty (Id::uuid.toJuceIdentifier()) };
     return Nexus::getInstance()->getSession (sessionUuid);
 }

@@ -1,14 +1,6 @@
 #include "Main.h"
 #include "config/ConfigDirectory.h"
 
-static void sendLookAndFeelChange()
-{
-    auto& desktop { juce::Desktop::getInstance() };
-
-    for (int i { 0 }; i < desktop.getNumComponents(); ++i)
-        desktop.getComponent (i)->sendLookAndFeelChange();
-}
-
 static map::ImageResample::value getImageResampleFilter (ConfigModel& config)
 {
     static const jam::SharedInstance<map::ImageResample> imageResample { std::in_place };
@@ -67,12 +59,6 @@ void ENDApplication::registerEvents()
                 [this] (const jam::Identifier&, juce::ValueTree& row)
                 {
                     window->setWindowButtons (row.getProperty (Id::value.toJuceIdentifier()));
-                });
-
-    events.add (jam::Identifier::toType (Id::theme),
-                [] (const jam::Identifier&, juce::ValueTree&)
-                {
-                    sendLookAndFeelChange();
                 });
 
     events.add (jam::Identifier::toType (Id::useGpu),
@@ -354,7 +340,7 @@ jam::Window& ENDApplication::getOrCreateWindow()
                     config.getRowValue (jam::Identifier::toType (Id::display), Id::titleBarButtons)));
             window->addKeyListener (static_cast<ENDView*> (window->getContentComponent()));
 
-            window->restoreWindowStateFromString (settings.getValue (Id::window.toString().toJuceString()));
+            window->restoreWindowStateFromString (jam::Strings::getView (settings.getValue (Id::window.toString().toJuceString())));
 
             window->setVisible (true);
 
@@ -380,7 +366,7 @@ jam::Window& ENDApplication::getOrCreateWindow()
 void ENDApplication::destroyWindow()
 {
     config.removeListener (this);
-    settings.setValue (Id::window.toString().toJuceString(), window->getWindowStateAsString());
+    settings.setValue (Id::window.toString().toJuceString(), window->getWindowStateAsString().toJuceString());
     window.reset();
 }
 
@@ -405,7 +391,7 @@ void ENDApplication::initialiseVulkan()
                                             cacheFile,
                                             canUseGpu);
 
-    lookAndFeel.initialiseStyle();
+    style.initialiseStyle();
 }
 
 //==============================================================================

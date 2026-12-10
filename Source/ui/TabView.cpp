@@ -4,7 +4,6 @@
 TabView::TabView (jam::Model& newModel, juce::ValueTree existingState)
     : jam::MatrixComponent (newModel, existingState)
 {
-    setName (jam::Identifier::toType (Id::tab).toString().toJuceString());
     model.createAndAddParameter<jam::ParameterText> (state, Id::name, jam::String { state.getProperty (Id::name.toJuceIdentifier()).toString() });
     addChildrenFromState();
 }
@@ -62,7 +61,7 @@ void TabView::setCornerMenus (EditorView& child)
 void TabView::childRemoved (jam::UUID uuid, const juce::ValueTree& row)
 {
     MatrixComponent::childRemoved (uuid, row);
-    Nexus::getInstance()->getSession (jam::UUID { state.getParent().getProperty (Id::id.toJuceIdentifier()) }).removePlugin (uuid);
+    Nexus::getInstance()->getSession (jam::UUID { state.getParent().getProperty (Id::uuid.toJuceIdentifier()) }).removePlugin (uuid);
 
     if (getNumChildren() == 0)
         state.getParent().removeChild (state, nullptr);
@@ -132,26 +131,32 @@ const jam::HashMap<jam::Identifier, juce::CommandID>& TabView::getJoinCommands()
 }
 
 //==============================================================================
-void TabView::mouseDrag (const juce::MouseEvent& event)
+static jam::PaneComponent* getPane (const jam::MouseEvent& event)
 {
-    if (auto* pane { event.originalComponent->findParentComponentOfClass<jam::PaneComponent>() })
+    const auto* original { jam::Component::findByUUID (event.originalComponent) };
+
+    return original != nullptr ? original->findParentComponentOfClass<jam::PaneComponent>() : nullptr;
+}
+
+void TabView::mouseDrag (const jam::MouseEvent& event)
+{
+    if (auto* pane { getPane (event) }; pane != nullptr)
     {
-        if (getEdge (*pane, event.getEventRelativeTo (pane).getMouseDownPosition(), event.getOffsetFromDragStart()).isValid())
+        if (getEdge (*pane, pane->getLocalPoint (nullptr, event.getMouseDownScreenPosition()), event.getOffsetFromDragStart()).isValid())
             showPreview();
         else
             preview.setVisible (false);
     }
 }
 
-void TabView::mouseUp (const juce::MouseEvent& event)
+void TabView::mouseUp (const jam::MouseEvent& event)
 {
     preview.setVisible (false);
 
-    if (auto* pane { event.originalComponent->findParentComponentOfClass<jam::PaneComponent>() })
+    if (auto* pane { getPane (event) }; pane != nullptr)
     {
-        const auto relative { event.getEventRelativeTo (pane) };
         const auto offset { event.getOffsetFromDragStart() };
-        const auto edge { getEdge (*pane, relative.getMouseDownPosition(), offset) };
+        const auto edge { getEdge (*pane, pane->getLocalPoint (nullptr, event.getMouseDownScreenPosition()), offset) };
 
         if (edge.isValid())
         {
@@ -175,7 +180,7 @@ TabView::Preview::Preview (TabView& newOwner)
     setInterceptsMouseClicks (false, false);
 }
 
-void TabView::Preview::paint (juce::Graphics& g)
+void TabView::Preview::paint (jam::Graphics& g)
 {
     owner.paintPreview (g);
 }
@@ -185,22 +190,23 @@ void TabView::showPreview()
     if (auto* peer { getPeer() })
     {
         if (not preview.isOnDesktop())
-            preview.addToDesktop (juce::ComponentPeer::windowIgnoresMouseClicks | juce::ComponentPeer::windowIgnoresKeyPresses, peer->getNativeHandle());
+            preview.addToDesktop (jam::ComponentPeer::windowIgnoresMouseClicks | jam::ComponentPeer::windowIgnoresKeyPresses, peer->getNativeHandle());
 
-        preview.setBounds (peer->getAreaCoveredBy (*this));
+        preview.setBounds (peer->getAreaCoveredBy (getUUID()));
         preview.setVisible (true);
         preview.toFront (false);
         preview.repaint();
     }
 }
 
-void TabView::paintPreview (juce::Graphics& g)
+void TabView::paintPreview (jam::Graphics& g)
 {
-    const auto& source { juce::Desktop::getInstance().getMainMouseSource() };
+    const auto& source { jam::Desktop::getInstance().getMouseInputSource() };
+    const auto* componentUnderMouse { jam::Component::findByUUID (source.getComponentUnderMouse()) };
 
-    if (source.isDragging() and source.getComponentUnderMouse() != nullptr)
+    if (source.isDragging() and componentUnderMouse != nullptr)
     {
-        if (auto* pane { source.getComponentUnderMouse()->findParentComponentOfClass<jam::PaneComponent>() })
+        if (auto* pane { componentUnderMouse->findParentComponentOfClass<jam::PaneComponent>() })
         {
             const auto mouseDownPosition { pane->getLocalPoint (nullptr, source.getLastMouseDownPosition()).toInt() };
             const auto cursor { pane->getLocalPoint (nullptr, source.getScreenPosition()).toInt() };
@@ -222,7 +228,7 @@ void TabView::paintPreview (juce::Graphics& g)
 
 static constexpr std::string_view sizeSeparator { " x " };
 
-void TabView::paintSplitPreview (juce::Graphics& g, const jam::Identifier& edge, float position)
+void TabView::paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge, float position)
 {
     const auto focusedBounds { get (getFocusedChild()).getBounds() };
     const bool splitVertical { isHorizontal (edge) };
@@ -236,11 +242,11 @@ void TabView::paintSplitPreview (juce::Graphics& g, const jam::Identifier& edge,
                                  + jam::regionSeparator
                                  + jam::String { tail.getWidth() } + sizeSeparator + jam::String { tail.getHeight() } };
 
-    jam::drawMessageOverlay (g, *this, focusedBounds, message, ENDLookAndFeel::getInstance()->getOverlayFont(), splitLine, splitVertical,
+    jam::drawMessageOverlay (g, *this, focusedBounds, message, ENDStyle::getInstance()->getOverlayFont(), splitLine, splitVertical,
                              jam::Strings::getView (ConfigModel::getInstance()->getRowValue (jam::Identifier::toType (Id::pane), Id::splitLine).toString()));
 }
 
-void TabView::paintJoinPreview (juce::Graphics& g, const jam::Identifier& edge)
+void TabView::paintJoinPreview (jam::Graphics& g, const jam::Identifier& edge)
 {
     const auto focusedBounds { get (getFocusedChild()).getBounds() };
     const auto target { getNeighbour (getFocusedChild(), edge) };
@@ -252,7 +258,7 @@ void TabView::paintJoinPreview (juce::Graphics& g, const jam::Identifier& edge)
 
         const jam::String message { jam::String { merged.getWidth() } + sizeSeparator + jam::String { merged.getHeight() } };
 
-        jam::drawMessageOverlay (g, *this, targetBounds, message, ENDLookAndFeel::getInstance()->getOverlayFont());
+        jam::drawMessageOverlay (g, *this, targetBounds, message, ENDStyle::getInstance()->getOverlayFont());
     }
 }
 

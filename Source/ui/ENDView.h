@@ -7,7 +7,7 @@
 #include <JuceHeader.h>
 #include "ui/SessionView.h"
 #include "config/ConfigModel.h"
-#include "lookAndFeel/ENDLookAndFeel.h"
+#include "style/ENDStyle.h"
 #include "generated/Generated.h"
 #include "plugins/Nexus.h"
 
@@ -17,10 +17,10 @@
  *        and dispatches the changes of the model and the config to the graphics and mouse events.
  */
 class ENDView
-    : public juce::Component
+    : public jam::Component
     , public jam::Model::Component<ENDView>
     , public juce::ValueTree::Listener
-    , public juce::KeyListener
+    , public jam::KeyListener
     , public juce::ApplicationCommandTarget
 {
 public:
@@ -41,13 +41,15 @@ public:
      */
     void resized() override;
 
+    using jam::Component::keyPressed;
+
     /**
      * @brief Passes a key press to the command manager, which matches it against its key sheet.
      * @param key                  Key press.
      * @param originatingComponent Unused.
      * @return True when the command manager used the key press.
      */
-    bool keyPressed (const juce::KeyPress& key, juce::Component* originatingComponent) override;
+    bool keyPressed (const jam::KeyPress& key, jam::Component* originatingComponent) override;
 
     /**
      * @brief Dispatches a changed property or tree type through the events map.
@@ -100,6 +102,8 @@ private:
     jam::SharedInstance<map::CommandId> commandId { std::in_place };
     /** @brief Command manager of the view. It holds the key presses and the key sheet from the keys config. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
+
+    juce::ValueTree getKeys() const;
     /** @brief Holds a `map::MouseButton` instance, constructed in place. */
     jam::SharedInstance<map::MouseButton> mouseButton { std::in_place };
     /** @brief Holds a `map::EditorMode` instance, constructed in place. */

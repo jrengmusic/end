@@ -7,7 +7,7 @@
 #include <JuceHeader.h>
 #include "ui/EditorView.h"
 #include "generated/Generated.h"
-#include "lookAndFeel/ENDLookAndFeel.h"
+#include "style/ENDStyle.h"
 
 /**
  * @class TabView
@@ -98,7 +98,7 @@ public:
      *
      * @param event Mouse event. It is handled only when its original component is inside a jam::PaneComponent.
      */
-    void mouseDrag (const juce::MouseEvent& event) override;
+    void mouseDrag (const jam::MouseEvent& event) override;
 
     /**
      * @brief Commits a corner drag that passes splitDragThreshold: a split when the drag is inward, a join when it is outward.
@@ -110,7 +110,7 @@ public:
      *
      * @param event Mouse event that ends the gesture.
      */
-    void mouseUp (const juce::MouseEvent& event) override;
+    void mouseUp (const jam::MouseEvent& event) override;
 
     /**
      * @brief Returns the join command of each edge.
@@ -175,7 +175,7 @@ private:
      *
      * The overlay is non-opaque and does not intercept mouse clicks. showPreview() adds it to the desktop.
      */
-    class Preview : public juce::Component
+    class Preview : public jam::Component
     {
     public:
         /**
@@ -188,7 +188,7 @@ private:
          * @brief Paints the preview of the owner through TabView::paintPreview().
          * @param g  Graphics context of the paint pass.
          */
-        void paint (juce::Graphics& g) override;
+        void paint (jam::Graphics& g) override;
 
         /** @brief Tab whose corner drag the overlay paints. */
         TabView& owner;
@@ -214,7 +214,7 @@ private:
      *
      * @param g  Graphics context of the overlay paint pass.
      */
-    void paintPreview (juce::Graphics& g);
+    void paintPreview (jam::Graphics& g);
 
     /**
      * @brief Builds the Area Options popup for the focused pane's corner menu.
@@ -239,14 +239,14 @@ private:
      * @param edge      Edge to split across: Id::left, Id::right, Id::top or Id::bottom.
      * @param position  Split position along the axis of the edge, as a proportion of the focused pane.
      */
-    void paintSplitPreview (juce::Graphics& g, const jam::Identifier& edge, float position);
+    void paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge, float position);
 
     /**
      * @brief Paints the join preview: the cell size of the union of the focused pane and its neighbour across an edge.
      * @param g     Graphics context for this paint pass.
      * @param edge  Edge across which the join looks for the neighbour: Id::left, Id::right, Id::top or Id::bottom.
      */
-    void paintJoinPreview (juce::Graphics& g, const jam::Identifier& edge);
+    void paintJoinPreview (jam::Graphics& g, const jam::Identifier& edge);
 
     /**
      * @brief Returns the edge that a corner drag starts across.

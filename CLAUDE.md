@@ -8,8 +8,7 @@ the ENAX contract; formats VST2, VST3, AU one at a time; CLAP later)\
 
 ## Current State
 
-- **Last sprint:** Sprint 110: One Focus Command for Every Pane, Standalone END Never Writes
-  Settings, Rename Editor Focus ✅ (2026-11-24).
+- **Last sprint:** Sprint 114: CommandManager EditorMode Harness Fix and Mouse Config DRY Cleanup ✅.
 - **Active debts (`DEBT.md`):**
 
   - `DEBT-20261123T181545` — each daemon instance needs its own settings tree
@@ -32,8 +31,8 @@ the ENAX contract; formats VST2, VST3, AU one at a time; CLAP later)\
 Hosting: JUCE default formats (VST2, VST3, AU) plus jam_clap (`Nexus::addFormats`; the ENAX
 extensions: `Nexus::registerExtensions`); one audio graph; each plugin owns its clock; plugins live
 in `~/.config/end/plugins/`, offloaded from END's BinaryData\
-Graphics: JAM `jam_graphics` + `jam_vulkan` (vulkan-hpp plain `vk::`, vendored SDK 1.4.350; owned by
-Application: `jam::CpuGraphicsEngine` — Typeface, GlyphAtlas, GlyphArrangement, ImageLoader, CPU
+Graphics: JAM `jam_graphics` + `jam_vulkan` (vulkan-hpp with `vk::raii` handles, vendored SDK 1.4.350; owned by
+Application: `jam::CpuGraphicsEngine` — Typeface, GlyphAtlas, ImageLoader, CPU
 image operations, CPU-lane context; `jam::VulkanGraphicsEngine` — Device, per-window Graphics, GPU
 forms of the image operations)\
 Config: `Source/config/` — ConfigDirectory, ConfigModel (four-phase lifecycle)\

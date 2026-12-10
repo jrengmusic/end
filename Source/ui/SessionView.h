@@ -6,7 +6,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "ui/TabView.h"
-#include "lookAndFeel/ENDLookAndFeel.h"
+#include "style/ENDStyle.h"
 #include "generated/Generated.h"
 
 /**
@@ -55,9 +55,6 @@ private:
     /** @brief Command manager of the session view. childRemoved() invokes the quit command through it when the last tab leaves the session. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
 
-    /** @brief Application look and feel. It gives the tab bar depth and position. */
-    ENDLookAndFeel& lookAndFeel { *ENDLookAndFeel::getInstance() };
-
     /**
      * @brief Reapplies the displayed name of each tab that owns the changed tree.
      *
@@ -103,7 +100,7 @@ private:
     void childRemoved (jam::UUID uuid, const juce::ValueTree& row) override;
 
     /** @brief Reapplies tab bar depth and position from the current theme. */
-    void lookAndFeelChanged() override;
+    void styleSheetChanged() override;
 
     /**
      * @brief Resolves a tab's displayed name.

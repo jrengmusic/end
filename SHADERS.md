@@ -432,7 +432,7 @@ When importing from RetroArch:
 
 ## Real-World Example: CRT Scanlines (Slang Format)
 
-Minimal working CRT shader — ready to copy-paste, real RetroArch slang vocabulary this engine actually reflects (`jam::VulkanShaderReflection::reflect()`/`populateMemberBuffer()`, `jam_vulkan/shader/jam_VulkanShaderReflection.cpp:16-25,143-163`; texture-name resolution `jam::VulkanGraphics::resolveSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphicsSlangPass.cpp:403-423`). The manifest filename below (`shader.slangp`) is just one valid choice — any `*.slangp` name works.
+Minimal working CRT shader — ready to copy-paste, real RetroArch slang vocabulary this engine actually reflects (`jam::VulkanShaderReflection::reflect()`/`populateMemberBuffer()`, `jam_vulkan/shader/jam_VulkanShaderReflection.cpp:46,118`; texture-name resolution `jam::VulkanGraphics::getSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphics.cpp:1877`). The manifest filename below (`shader.slangp`) is just one valid choice — any `*.slangp` name works.
 
 A single-pass slang shader (`shaders = 1`) IS the mandatory Image pass — there is no separate Image slot to declare. `Source` at this pass's own ordinal 0, in a post-process chain, resolves to the resolved (straight-alpha) scene — the exact same input the fabricated Shadertoy-style `iScene` uniform used to stand in for.
 
@@ -499,7 +499,7 @@ void main()
 {
     // Source: the rendered scene — this pass being ordinal 0 of a
     // post-process chain, Source resolves to the straight-alpha scene
-    // (Graphics::resolveSlangTextureBindings()'s Original/Source branch).
+    // (VulkanGraphics::getSlangTextureBindings()'s Original/Source branch).
     vec3 scene = texture(Source, vTexCoord).rgb;
 
     // Horizontal scanlines — pixel row recovered from vTexCoord.y * OutputSize.y.
@@ -536,7 +536,7 @@ Press `Cmd+R` → retro CRT scanlines effect over your terminal.
 
 ## Practical Multi-Pass Example: Feedback Accumulator (Slang)
 
-Real slang chaining vocabulary this engine actually reflects: `PassFeedback0` (a buffer pass's own explicit self-feedback read — every buffer pass is unconditionally feedback-capable, `jam::VulkanShaderPass`'s own doc comment) and `Source` (RetroArch's own "the stage immediately preceding this one in the chain" semantic — resolves to the PREVIOUS buffer pass's own current output whenever this pass's own ordinal is > 0, `Graphics::resolveSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphicsSlangPass.cpp:403-423`). There is no `common=` manifest directive for a slang chain (that key is Shadertoy-only vocabulary, `jam_vulkan/bimap/jam_VulkanShaderFormat.cpp:95` — never registered for the slang canon-slot map) — shared code is pulled in purely via a plain `#include`, exactly like any other file dependency.
+Real slang chaining vocabulary this engine actually reflects: `PassFeedback0` (a buffer pass's own explicit self-feedback read — every buffer pass is unconditionally feedback-capable, `jam::VulkanShaderPass`'s own doc comment) and `Source` (RetroArch's own "the stage immediately preceding this one in the chain" semantic — resolves to the PREVIOUS buffer pass's own current output whenever this pass's own ordinal is > 0, `VulkanGraphics::getSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphics.cpp:1877`). There is no `common=` manifest directive for a slang chain (that key is Shadertoy-only vocabulary, `jam_vulkan/bimap/jam_VulkanShaderFormat.cpp:64` — never registered for the slang canon-slot map) — shared code is pulled in purely via a plain `#include`, exactly like any other file dependency.
 
 ### Setup
 ```bash

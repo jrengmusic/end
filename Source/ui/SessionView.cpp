@@ -3,8 +3,6 @@
 SessionView::SessionView (jam::Model& newModel, juce::ValueTree sessionState)
     : jam::TabbedComponent { newModel, sessionState }
 {
-    setTabBarDepth (0);
-
     const auto focused { getFocusedChild() };
 
     for (auto tab : state)
@@ -17,7 +15,7 @@ SessionView::SessionView (jam::Model& newModel, juce::ValueTree sessionState)
 void SessionView::add (jam::UUID uuid)
 {
     juce::ValueTree row { jam::Identifier::toType (Id::tab).toJuceIdentifier() };
-    row.setProperty (Id::id.toJuceIdentifier(), uuid.value, nullptr);
+    row.setProperty (Id::uuid.toJuceIdentifier(), uuid.value, nullptr);
     state.appendChild (row, nullptr);
 }
 
@@ -33,7 +31,7 @@ void SessionView::valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueT
 
 void SessionView::addTabView (const juce::ValueTree& tabRow)
 {
-    const jam::UUID uuid { static_cast<int64_t> (tabRow.getProperty (Id::id.toJuceIdentifier())) };
+    const jam::UUID uuid { static_cast<int64_t> (tabRow.getProperty (Id::uuid.toJuceIdentifier())) };
 
     OwnerComponent::add (uuid, std::make_unique<TabView> (model, tabRow));
 
@@ -41,7 +39,7 @@ void SessionView::addTabView (const juce::ValueTree& tabRow)
     {
         tab->label.onTextChange = [this, uuid, tab]
         {
-            get (uuid).getValueTree().setProperty (Id::name.toJuceIdentifier(), tab->label.getText(), nullptr);
+            get (uuid).getValueTree().setProperty (Id::name.toJuceIdentifier(), tab->label.getText().toJuceString(), nullptr);
         };
 
         tab->label.onEditorHide = [this, uuid, tab]
@@ -55,15 +53,15 @@ void SessionView::addTabView (const juce::ValueTree& tabRow)
     }
 
     setTabName (uuid);
-    lookAndFeelChanged();
+    styleSheetChanged();
 }
 
 void SessionView::valueTreeChildRemoved (juce::ValueTree& parentTree, juce::ValueTree& child, int)
 {
     if (parentTree == state and child.hasType (jam::Identifier::toType (Id::tab).toJuceIdentifier()))
     {
-        OwnerComponent::remove (jam::UUID { static_cast<int64_t> (child.getProperty (Id::id.toJuceIdentifier())) });
-        lookAndFeelChanged();
+        OwnerComponent::remove (jam::UUID { static_cast<int64_t> (child.getProperty (Id::uuid.toJuceIdentifier())) });
+        styleSheetChanged();
     }
 }
 
@@ -115,9 +113,7 @@ jam::String SessionView::getTabName (const juce::ValueTree& tabState) const
 
     const jam::UUID sourceUuid { static_cast<int64_t> (
         tabState.getProperty (Id::focusedPane.toJuceIdentifier())) };
-    const auto sourcePane {
-        jam::Model::getChildWithID (tabState, juce::var (sourceUuid.value))
-    };
+    const auto sourcePane { jam::Model::getChildWithUUID (tabState, sourceUuid) };
 
     if (sourcePane.isValid())
     {
@@ -155,13 +151,14 @@ void SessionView::setTabName (jam::UUID uuid)
             const auto name { getTabName (get (uuid).getValueTree()) };
 
             jam::TabbedComponent::setTabName (uuid, name);
-            tab->label.setText (name.toJuceString(), juce::dontSendNotification);
         }
     }
 }
 
-void SessionView::lookAndFeelChanged()
+void SessionView::styleSheetChanged()
 {
-    setTabBarDepth (lookAndFeel.getTabBarDepth (*this));
-    setPosition (lookAndFeel.getTabPosition());
+    const auto& style { *ENDStyle::getInstance() };
+
+    setTabBarDepth (style.getTabBarDepth (*this));
+    setPosition (style.getTabPosition());
 }
