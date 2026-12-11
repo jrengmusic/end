@@ -5,7 +5,7 @@
 
 class ENDStyle
     : public jam::Instance<ENDStyle>
-    , private juce::ValueTree::Listener
+    , private jam::Model::Listener
     , private juce::DarkModeSettingListener
 {
 public:
@@ -27,7 +27,7 @@ private:
     jam::HashMap<jam::Identifier, jam::Svg::Flex::Segments> graphics;
     ConfigModel::Events events;
 
-    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
     void darkModeSettingChanged() override;
 
     void registerEvents();

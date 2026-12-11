@@ -2,7 +2,7 @@
 
 static bool isPaneFocused (const jam::PaneComponent& pane)
 {
-    return static_cast<bool> (pane.getValueTree().getProperty (Id::focus.toJuceIdentifier()));
+    return jam::PropertyConvert::toBool (pane.getValueTree().getProperty (Id::focus));
 }
 
 static juce::Rectangle<float> getPaneArea (const jam::StyleSheet& style, const jam::PaneComponent& pane)
@@ -65,7 +65,7 @@ void ENDStyle::darkModeSettingChanged()
         setAppearance();
 }
 
-void ENDStyle::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property)
+void ENDStyle::valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property)
 {
     const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
 
@@ -76,20 +76,20 @@ void ENDStyle::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Iden
 void ENDStyle::registerEvents()
 {
     events.add (jam::Identifier::toType (Id::theme),
-                [this] (const jam::Identifier&, juce::ValueTree&)
+                [this] (const jam::Identifier&, jam::Model&)
                 {
                     styleManager->registerStyle (config.getChildWithName (jam::Identifier::toType (Id::themes)));
                     setTheme();
                 });
 
     events.add (jam::Identifier::toType (Id::appearance),
-                [this] (const jam::Identifier&, juce::ValueTree&)
+                [this] (const jam::Identifier&, jam::Model&)
                 {
                     setAppearance();
                 });
 
     events.add (jam::Identifier::toType (Id::tab),
-                [this] (const jam::Identifier&, juce::ValueTree&)
+                [this] (const jam::Identifier&, jam::Model&)
                 {
                     setAppearance();
                 });
@@ -118,10 +118,10 @@ void ENDStyle::loadGraphics()
 {
     jam::HashMap<jam::Identifier, jam::Svg::Flex::Segments> newGraphics;
 
-    jam::Model::forEachProperty (jam::Model::getChildWithName (config.state, jam::Identifier::toType (Id::flex)),
-        [&newGraphics] (const jam::Identifier& propertyName, const juce::var& value)
+    jam::Model::forEachProperty (jam::Model::getChildWithName (config, jam::Identifier::toType (Id::flex)),
+        [&newGraphics] (const jam::Identifier& propertyName, const jam::PropertyValue& value)
         {
-            newGraphics.set (propertyName, jam::Svg::Flex::getSegments (jam::Strings::getView (value.toString()), {}));
+            newGraphics.set (propertyName, jam::Svg::Flex::getSegments (jam::Strings::getView (jam::PropertyConvert::toString (value)), {}));
         });
 
     graphics = std::move (newGraphics);

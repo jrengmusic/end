@@ -27,7 +27,7 @@
  */
 class EditorView
     : public jam::PaneComponent
-    , public juce::ValueTree::Listener
+    , public jam::Model::Listener
     , public juce::ApplicationCommandTarget
 {
 public:
@@ -41,7 +41,7 @@ public:
      * @param tabState  Tree of the tab that holds the pane row.
      * @param uuid      Identity of the pane row.
      */
-    EditorView (jam::Model& model, juce::ValueTree tabState, jam::UUID uuid);
+    EditorView (jam::Model& model, jam::Model tabState, jam::UUID uuid);
 
     /**
      * @brief Adopts an existing pane row, then runs initialise(). The call writes no cwd.
@@ -49,7 +49,7 @@ public:
      * @param model  Model that owns the pane parameters.
      * @param row    Existing pane row.
      */
-    EditorView (jam::Model& model, const juce::ValueTree& row);
+    EditorView (jam::Model& model, const jam::Model& row);
 
     /** @brief Stops listening to the pane row and tells the processor that its editor is being deleted. */
     ~EditorView() override;
@@ -192,7 +192,7 @@ private:
      * @param tree      The ValueTree whose property changed.
      * @param property  The identifier of the changed property. Id::shellExited, Id::plugin, Id::name and Id::focus have an effect.
      */
-    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
 
     /**
      * @brief Runs when the plugin row of this pane gains a child. The child is the attached plugin tree.
@@ -204,7 +204,7 @@ private:
      * @param parentTree  Tree that gained the child. Only the plugin row of this pane acts.
      * @param child       Added child, the attached plugin tree.
      */
-    void valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueTree& child) override;
+    void valueTreeChildAdded (jam::Model& parentTree, jam::Model& child) override;
 
     /**
      * @brief Creates the editor of the plugin that the session holds for this pane, and mounts it in the pane.
@@ -222,7 +222,7 @@ private:
     std::unique_ptr<jam::JuceComponent> editor;
 
     /** @brief Handlers of the pane row, keyed by the changed property. registerEvents() fills them, and valueTreePropertyChanged() runs them. */
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)> events;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Model&)> events;
 
     /** @brief Drop target that covers the pane. It stays above the hosted editor. */
     DropTarget dropTarget;

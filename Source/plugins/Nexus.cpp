@@ -35,7 +35,7 @@ static int (*serverPortGetter)() { [] { return Nexus::getInstance()->getServerPo
 
 Nexus::Nexus()
     : juce::Thread (ProjectInfo::projectName),
-      server (model.state)
+      server (model)
 {
     registerExtensions();
 
@@ -163,8 +163,8 @@ Nexus::~Nexus()
 Session& Nexus::createSession()
 {
     jam::UUID sessionUuid;
-    juce::ValueTree row { jam::Identifier::toType (Id::session).toJuceIdentifier() };
-    row.setProperty (Id::uuid.toJuceIdentifier(), sessionUuid.value, nullptr);
+    jam::Model row { jam::Identifier::toType (Id::session) };
+    row.setProperty (Id::uuid, sessionUuid.value, nullptr);
 
     auto [entry, inserted] =
         sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, model.getChildWithName (jam::Identifier::toType (Id::sessions)), graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList));
@@ -198,7 +198,7 @@ Session& Nexus::getActiveSession() const
     return getSession (jam::UUID (focusedSessionParameter->getValue()));
 }
 
-juce::ValueTree Nexus::getSessionsState() const
+jam::Model Nexus::getSessionsState() const
 {
     auto saved { model.getChildWithName (jam::Identifier::toType (Id::sessions)).createCopy() };
 
@@ -208,11 +208,11 @@ juce::ValueTree Nexus::getSessionsState() const
     return saved;
 }
 
-void Nexus::setSessionsState (juce::ValueTree saved)
+void Nexus::setSessionsState (jam::Model saved)
 {
-    assert (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()));
+    assert (saved.hasType (jam::Identifier::toType (Id::sessions)));
 
-    if (saved.hasType (jam::Identifier::toType (Id::sessions).toJuceIdentifier()) and saved.getChild (0).hasProperty (Id::uuid.toJuceIdentifier()))
+    if (saved.hasType (jam::Identifier::toType (Id::sessions)) and saved.getChild (0).hasProperty (Id::uuid))
     {
         auto sessionsTree { model.getChildWithName (jam::Identifier::toType (Id::sessions)) };
 
@@ -222,18 +222,18 @@ void Nexus::setSessionsState (juce::ValueTree saved)
             saved.removeChild (0, nullptr);
             sessionsTree.appendChild (row, nullptr);
 
-            const jam::UUID sessionUuid { static_cast<int64_t> (row.getProperty (Id::uuid.toJuceIdentifier())) };
+            const jam::UUID sessionUuid { jam::PropertyConvert::toInt64 (row.getProperty (Id::uuid)) };
             const auto [entry, inserted] { sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, sessionsTree, graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList)) };
             assert (inserted);
         }
 
-        sessionsTree.setProperty (Id::cwd.toJuceIdentifier(), saved.getProperty (Id::cwd.toJuceIdentifier()), nullptr);
+        sessionsTree.setProperty (Id::cwd, saved.getProperty (Id::cwd), nullptr);
 
         auto* focusedSessionParameter { model.getParameter<jam::Parameter<int64_t>> (
             jam::Identifier::toType (Id::sessions), Id::focusedSession) };
         assert (focusedSessionParameter != nullptr);
 
-        focusedSessionParameter->setValue (static_cast<int64_t> (saved.getProperty (Id::focusedSession.toJuceIdentifier())));
+        focusedSessionParameter->setValue (jam::PropertyConvert::toInt64 (saved.getProperty (Id::focusedSession)));
     }
 }
 

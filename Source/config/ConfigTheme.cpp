@@ -1,6 +1,6 @@
 #include "ConfigTheme.h"
 
-static jam::String addFileFlex (juce::ValueTree target, const juce::File& flexDir)
+static jam::String addFileFlex (jam::Model target, const juce::File& flexDir)
 {
     jam::String errors {};
 
@@ -27,7 +27,7 @@ static jam::String addFileFlex (juce::ValueTree target, const juce::File& flexDi
     return errors;
 }
 
-static juce::ValueTree getStyleTree (const jam::ConfigDocument& document)
+static jam::Model getStyleTree (const jam::ConfigDocument& document)
 {
     return jam::CssDocument::parse (jam::CssWriter {}.getText (document))->getValueTree (jam::Identifier::toType (Id::themes),
                                                                                          jam::CssDocument::getSheetType (files::themeStyleSheet));
@@ -52,7 +52,7 @@ static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
     return *jam::ConfigDocument::getOrCreate (jam::Identifier { fileName }, getOrCreateDefaultText (fileName));
 }
 
-static juce::ValueTree getDefaultStyleTree (std::string_view fileName)
+static jam::Model getDefaultStyleTree (std::string_view fileName)
 {
     return jam::CssDocument::getOrCreate (jam::Identifier { jam::String::toFileName (fileName, Extensions::css) },
                                           [fileName] { return jam::CssWriter {}.getText (getDefaultDocument (fileName)); })
@@ -60,9 +60,9 @@ static juce::ValueTree getDefaultStyleTree (std::string_view fileName)
                         jam::CssDocument::getSheetType (files::themeStyleSheet));
 }
 
-static juce::ValueTree getDefaultThemes()
+static jam::Model getDefaultThemes()
 {
-    juce::ValueTree themes { jam::Identifier::toType (Id::themes).toJuceIdentifier() };
+    jam::Model themes { jam::Identifier::toType (Id::themes) };
 
     ConfigDirectory::addDefaultTables (themes, *map::FileThemes::getInstance(), ConfigDirectory::Themes::getName, getDefaultStyleTree);
 
@@ -114,7 +114,7 @@ jam::String ConfigTheme::loadFromPath (const juce::var& path)
 
     if (dir.isDirectory())
     {
-        juce::ValueTree disk { jam::Identifier::toType (Id::themes).toJuceIdentifier() };
+        jam::Model disk { jam::Identifier::toType (Id::themes) };
 
         errors.append (ConfigDirectory::addFileTables (disk,
             *map::FileThemes::getInstance(),
@@ -139,7 +139,7 @@ jam::String ConfigTheme::loadFromPath (const juce::var& path)
     }
 
     setValuesFrom (themes);
-    state.sendPropertyChangeMessage (jam::Identifier::toType (Id::theme).toJuceIdentifier());
+    sendPropertyChangeMessage (jam::Identifier::toType (Id::theme));
 
     return errors;
 }

@@ -9,7 +9,7 @@
 
 class ENDApplication
     : public juce::JUCEApplication
-    , private juce::ValueTree::Listener
+    , private jam::Model::Listener
 {
 public:
     ENDApplication();
@@ -134,7 +134,7 @@ private:
     void initialiseVulkan();
 
     void
-    valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
 
     /**
      * @brief Brings the window to the front when an end row is added under the model root.
@@ -146,7 +146,7 @@ private:
      * @param parentTree  Tree that gained the child.
      * @param child       Added child.
      */
-    void valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueTree& child) override;
+    void valueTreeChildAdded (jam::Model& parentTree, jam::Model& child) override;
 
     /** @brief Populates @ref events with the callbacks for the config values this application applies: the always-on-top
      *  and title-bar button settings of the window, the theme, GPU use, background, filter, post-process, and the two

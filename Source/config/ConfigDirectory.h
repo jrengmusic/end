@@ -34,10 +34,10 @@ public:
     /** @brief Constructs by adopting a pre-built subtree as @c state.
      *  @param initialState  The tree to adopt (forwarded to jam::Model).
      */
-    explicit ConfigDirectory (juce::ValueTree initialState);
+    explicit ConfigDirectory (jam::Model initialState);
 
     /** @brief Defaulted — lifetime is bound to the owning @c ConfigModel. */
-    ~ConfigDirectory() override = default;
+    virtual ~ConfigDirectory() = default;
 
     //==========================================================================
     /** @brief Root config directory and its root markdown files. */
@@ -121,13 +121,13 @@ public:
      *  @return                    The validation messages of the rejected files, each followed by a newline.
      *                             Empty when every file passes.
      */
-    static jam::String addFileTables (juce::ValueTree target,
+    static jam::String addFileTables (jam::Model target,
                                       const jam::Bimap<int>& files,
                                       const std::function<jam::String (int)>& getName,
                                       const std::function<juce::File (std::string_view)>& getFile,
                                       const std::function<const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
                                       const std::function<jam::String (std::string_view)>& getDefaultText,
-                                      const std::function<juce::ValueTree (const jam::ConfigDocument&)>& getTree);
+                                      const std::function<jam::Model (const jam::ConfigDocument&)>& getTree);
 
     /** @brief Appends the children of the tree of the default document of each file of @p files to @p target.
      *
@@ -138,10 +138,10 @@ public:
      *  @param getName         Returns the extensioned filename of a key.
      *  @param getDefaultTree  Returns the tree of the default document of a filename. Its children are appended to @p target.
      */
-    static void addDefaultTables (juce::ValueTree target,
+    static void addDefaultTables (jam::Model target,
                                   const jam::Bimap<int>& files,
                                   const std::function<jam::String (int)>& getName,
-                                  const std::function<juce::ValueTree (std::string_view)>& getDefaultTree);
+                                  const std::function<jam::Model (std::string_view)>& getDefaultTree);
 
     //==========================================================================
     /** @brief Read from disk and overlay into @c state.

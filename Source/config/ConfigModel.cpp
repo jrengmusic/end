@@ -1,6 +1,6 @@
 #include "ConfigModel.h"
 
-static juce::ValueTree getConfigTree (const jam::ConfigDocument& document)
+static jam::Model getConfigTree (const jam::ConfigDocument& document)
 {
     return document.getValueTree (jam::Identifier::toType (Id::config));
 }
@@ -10,9 +10,9 @@ static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
     return *jam::ConfigDocument::getOrCreate (jam::Identifier { fileName });
 }
 
-static juce::ValueTree getDefaultConfig()
+static jam::Model getDefaultConfig()
 {
-    juce::ValueTree config { jam::Identifier::toType (Id::config).toJuceIdentifier() };
+    jam::Model config { jam::Identifier::toType (Id::config) };
     ConfigDirectory::addDefaultTables (config, *map::FileConfig::getInstance(), ConfigDirectory::Config::getName,
                                       [] (std::string_view fileName) { return getConfigTree (getDefaultDocument (fileName)); });
 
@@ -22,25 +22,60 @@ static juce::ValueTree getDefaultConfig()
 ConfigModel::ConfigModel()
     : jam::Model (getDefaultConfig())
 {
-    state.appendChild (theme.state, nullptr);
+    appendChild (theme, nullptr);
 
-    auto graphics { jam::Model::getChildWithName (state, jam::Identifier::toType (Id::graphics)) };
-    graphics.appendChild (background.state, nullptr);
-    graphics.appendChild (postProcessing.state, nullptr);
+    auto graphics { jam::Model::getChildWithName (*this, jam::Identifier::toType (Id::graphics)) };
+    graphics.appendChild (background, nullptr);
+    graphics.appendChild (postProcessing, nullptr);
 
     loadFromPath();
     startWatcher();
 }
 
+namespace
+{
+juce::var propertyToVar (const jam::PropertyValue& v)
+{
+    return std::visit ([] (const auto& val) -> juce::var
+    {
+        using T = std::decay_t<decltype (val)>;
+
+        if constexpr (std::is_same_v<T, std::monostate>)
+            return {};
+        else if constexpr (std::is_same_v<T, bool> or std::is_same_v<T, int> or std::is_same_v<T, double>)
+            return juce::var { val };
+        else if constexpr (std::is_same_v<T, int64_t>)
+            return juce::var { static_cast<juce::int64> (val) };
+        else if constexpr (std::is_same_v<T, jam::String>)
+            return juce::var { val.toJuceString() };
+        else if constexpr (std::is_same_v<T, jam::Strings>)
+        {
+            juce::Array<juce::var> arr;
+
+            for (const auto& s : val)
+                arr.add (s.toJuceString());
+
+            return juce::var { arr };
+        }
+        else if constexpr (std::is_same_v<T, jam::MemoryBlock>)
+            return juce::var { juce::MemoryBlock { val.getData(), val.getSize() } };
+        else
+            return {};
+    }, v);
+}
+}
+
 juce::var ConfigModel::getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept
 {
-    const auto row { getChildWithName (type).getChildWithName (jam::Identifier::toType (name).toJuceIdentifier()) };
-    const auto appearanceText { jam::Model::getValue<juce::var> (getChildWithName (jam::Identifier::toType (Id::display)),
-                                                                  jam::Identifier::toType (Id::appearance)).toString() };
+    const auto row { getChildWithName (type).getChildWithName (jam::Identifier::toType (name)) };
+    const auto appearanceText { jam::PropertyConvert::toString (
+        getChildWithName (jam::Identifier::toType (Id::display))
+            .getChildWithName (jam::Identifier::toType (Id::appearance))
+            .getProperty (Id::value)) };
 
-    return row.hasProperty (Id::dark.toJuceIdentifier()) and jam::StyleSheet::isDark (jam::Strings::getView (appearanceText))
-               ? row.getProperty (Id::dark.toJuceIdentifier())
-               : row.getProperty (Id::value.toJuceIdentifier());
+    return propertyToVar (row.hasProperty (Id::dark) and jam::StyleSheet::isDark (jam::Strings::getView (appearanceText))
+                              ? row.getProperty (Id::dark)
+                              : row.getProperty (Id::value));
 }
 
 void ConfigModel::saveToPath()
@@ -49,11 +84,12 @@ void ConfigModel::saveToPath()
         ConfigDirectory::Config::path.getParentDirectory(), jam::Strings::getView (ConfigDirectory::Config::path.getFileName()));
 }
 
-jam::String ConfigModel::loadResources (const juce::ValueTree& config)
+jam::String ConfigModel::loadResources (const jam::Model& config)
 {
     const auto getConfigValue { [&config] (const jam::Identifier& tableType, const jam::Identifier& rowType)
     {
-        return jam::Model::getValue<juce::var> (jam::Model::getChildWithName (config, tableType), rowType);
+        return propertyToVar (
+            jam::Model::getChildWithName (config, tableType).getChildWithName (rowType).getProperty (Id::value));
     } };
 
     const auto themeName { getConfigValue (jam::Identifier::toType (Id::display), jam::Identifier::toType (Id::theme)) };
@@ -76,7 +112,7 @@ void ConfigModel::loadFromPath()
         saveToPath();
     }
 
-    juce::ValueTree disk { jam::Identifier::toType (Id::config).toJuceIdentifier() };
+    jam::Model disk { jam::Identifier::toType (Id::config) };
     jam::String errors {};
     {
 #if JAM_USING_PROFILER
@@ -113,7 +149,7 @@ void ConfigModel::loadFromPath()
 }
 
 jam::Identifier ConfigModel::getEventKey (const Events& events,
-                                           const juce::ValueTree& tree,
+                                           const jam::Model& tree,
                                            const jam::Identifier& property)
 {
     const jam::Identifier typeKey { events.contains (property) ? property : jam::Identifier { tree.getType() } };

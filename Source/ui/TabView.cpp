@@ -1,10 +1,10 @@
 #include "ui/TabView.h"
 #include "plugins/Nexus.h"
 
-TabView::TabView (jam::Model& newModel, juce::ValueTree existingState)
+TabView::TabView (jam::Model& newModel, jam::Model existingState)
     : jam::MatrixComponent (newModel, existingState)
 {
-    model.createAndAddParameter<jam::ParameterText> (state, Id::name, jam::String { state.getProperty (Id::name.toJuceIdentifier()).toString() });
+    model.createAndAddParameter<jam::ParameterText> (state, Id::name, jam::PropertyConvert::toString (state.getProperty (Id::name)));
     addChildrenFromState();
 }
 
@@ -29,7 +29,7 @@ void TabView::addPane (const jam::Identifier& edge)
 
 void TabView::loadPlugin()
 {
-    getFocusedPane().getValueTree().setProperty (Id::plugin.toJuceIdentifier(), Nexus::getInstance()->getOrCreatePlugin().getFullPathName(), nullptr);
+    getFocusedPane().getValueTree().setProperty (Id::plugin, jam::PropertyValue { jam::String { Nexus::getInstance()->getOrCreatePlugin().getFullPathName() } }, nullptr);
 }
 
 //==============================================================================
@@ -42,7 +42,7 @@ std::unique_ptr<jam::OwnedComponent> TabView::createChild (jam::UUID uuid)
     return child;
 }
 
-std::unique_ptr<jam::OwnedComponent> TabView::createChild (const juce::ValueTree& row)
+std::unique_ptr<jam::OwnedComponent> TabView::createChild (const jam::Model& row)
 {
     auto child { std::make_unique<EditorView> (model, row) };
 
@@ -58,10 +58,10 @@ void TabView::setCornerMenus (EditorView& child)
 }
 
 //==============================================================================
-void TabView::childRemoved (jam::UUID uuid, const juce::ValueTree& row)
+void TabView::childRemoved (jam::UUID uuid, const jam::Model& row)
 {
     MatrixComponent::childRemoved (uuid, row);
-    Nexus::getInstance()->getSession (jam::UUID { state.getParent().getProperty (Id::uuid.toJuceIdentifier()) }).removePlugin (uuid);
+    Nexus::getInstance()->getSession (jam::UUID { jam::PropertyConvert::toInt64 (state.getParent().getProperty (Id::uuid)) }).removePlugin (uuid);
 
     if (getNumChildren() == 0)
         state.getParent().removeChild (state, nullptr);

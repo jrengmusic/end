@@ -30,7 +30,7 @@ public:
      * @param newModel      Owning model.
      * @param sessionState  Row of the session that holds the tabs.
      */
-    SessionView (jam::Model& newModel, juce::ValueTree sessionState);
+    SessionView (jam::Model& newModel, jam::Model sessionState);
 
     /** @brief Default destructor. */
     ~SessionView() override = default;
@@ -67,7 +67,7 @@ private:
      * @param property  The identifier of the changed property.
      */
     void
-    valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
 
     /**
      * @brief Mounts a TabView for a new tab row, or reapplies the owning tab name under a plugin row.
@@ -79,7 +79,7 @@ private:
      * @param parentTree  Tree that gained the child.
      * @param child       Added child tree.
      */
-    void valueTreeChildAdded (juce::ValueTree& parentTree, juce::ValueTree& child) override;
+    void valueTreeChildAdded (jam::Model& parentTree, jam::Model& child) override;
 
     /**
      * @brief Unmounts the TabView of each tab row removed from the session row.
@@ -89,7 +89,7 @@ private:
      * @param parentTree  Tree that lost the child. Only the session row unmounts tabs.
      * @param child       Removed child. A tab row is unmounted.
      */
-    void valueTreeChildRemoved (juce::ValueTree& parentTree, juce::ValueTree& child, int) override;
+    void valueTreeChildRemoved (jam::Model& parentTree, jam::Model& child, int) override;
 
     /**
      * @brief Removes the tab from the tab bar. The quit command runs when no tab remains.
@@ -97,7 +97,7 @@ private:
      * @param uuid  Identity of the removed tab.
      * @param row   State row of the removed tab.
      */
-    void childRemoved (jam::UUID uuid, const juce::ValueTree& row) override;
+    void childRemoved (jam::UUID uuid, const jam::Model& row) override;
 
     /** @brief Reapplies tab bar depth and position from the current theme. */
     void styleSheetChanged() override;
@@ -115,7 +115,7 @@ private:
      * @param tabState  The tab's own ValueTree row.
      * @return The resolved name, or an empty string when no source holds a value.
      */
-    jam::String getTabName (const juce::ValueTree& tabState) const;
+    jam::String getTabName (const jam::Model& tabState) const;
 
     /**
      * @brief Writes the name from getTabName() to the tab bar and to the tab label.
@@ -137,7 +137,7 @@ private:
      *
      * @param tabRow  Row of the tab to mount.
      */
-    void addTabView (const juce::ValueTree& tabRow);
+    void addTabView (const jam::Model& tabRow);
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionView)

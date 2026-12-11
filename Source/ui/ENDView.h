@@ -19,7 +19,7 @@
 class ENDView
     : public jam::Component
     , public jam::Model::Component<ENDView>
-    , public juce::ValueTree::Listener
+    , public jam::Model::Listener
     , public jam::KeyListener
     , public juce::ApplicationCommandTarget
 {
@@ -60,7 +60,7 @@ public:
      * @param property The identifier of the changed property.
      */
     void
-    valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
 
     /**
      * @brief Returns the active tab view as the next command target of the view.
@@ -103,7 +103,7 @@ private:
     /** @brief Command manager of the view. It holds the key presses and the key sheet from the keys config. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
 
-    juce::ValueTree getKeys() const;
+    jam::Model getKeys() const;
     /** @brief Holds a `map::MouseButton` instance, constructed in place. */
     jam::SharedInstance<map::MouseButton> mouseButton { std::in_place };
     /** @brief Holds a `map::EditorMode` instance, constructed in place. */

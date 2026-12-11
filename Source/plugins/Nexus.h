@@ -66,7 +66,7 @@ public:
      *
      * @return The copy of the sessions row.
      */
-    juce::ValueTree getSessionsState() const;
+    jam::Model getSessionsState() const;
 
     /**
      * @brief Restores the sessions from a saved sessions row. The call asserts that @p saved has the sessions type,
@@ -77,7 +77,7 @@ public:
      *
      * @param saved  Saved sessions row. Its children are moved out of it.
      */
-    void setSessionsState (juce::ValueTree saved);
+    void setSessionsState (jam::Model saved);
 
     /**
      * @brief Returns the host extension with an identifier.

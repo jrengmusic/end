@@ -1,7 +1,7 @@
 #include "ConfigShader.h"
 
 ConfigShader::ConfigShader (jam::Identifier treeType)
-    : ConfigDirectory (juce::ValueTree (treeType.toJuceIdentifier()))
+    : ConfigDirectory (jam::Model (treeType))
 {
 }
 
@@ -18,11 +18,11 @@ jam::String ConfigShader::loadFromPath (const juce::var& path)
     const int format { preset.passes.isEmpty() ? jam::VulkanShaderFormat::shadertoy
                                                : jam::VulkanShaderFormat::slang };
 
-    setValuesFrom (jam::VulkanShaderFormat::load (format, jam::Identifier { state.getType() }, dir));
-    state.setProperty (Id::shaderFormat.toJuceIdentifier(), format, nullptr);
-    state.setProperty (Id::path.toJuceIdentifier(), dir.getFullPathName(), nullptr);
+    setValuesFrom (jam::VulkanShaderFormat::load (format, jam::Identifier { getType() }, dir));
+    setProperty (Id::shaderFormat, format, nullptr);
+    setProperty (Id::path, jam::PropertyValue { jam::String { dir.getFullPathName() } }, nullptr);
 
-    state.sendPropertyChangeMessage (jam::Identifier::toType (Id::graphics).toJuceIdentifier());
+    sendPropertyChangeMessage (jam::Identifier::toType (Id::graphics));
 
     return {};
 }

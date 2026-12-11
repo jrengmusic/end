@@ -1,6 +1,6 @@
 #include "config/ConfigDirectory.h"
 
-ConfigDirectory::ConfigDirectory (juce::ValueTree initialState)
+ConfigDirectory::ConfigDirectory (jam::Model initialState)
     : jam::Model (std::move (initialState))
 {
 }
@@ -41,7 +41,7 @@ juce::File ConfigDirectory::Shaders::getPath (std::string_view shadersName) noex
     return Config::getPath (jam::Strings::getView (Id::shaders.toString())).getChildFile (jam::String { shadersName }.toJuceString());
 }
 
-static void addTables (juce::ValueTree target, juce::ValueTree tree)
+static void addTables (jam::Model target, jam::Model tree)
 {
     while (tree.getNumChildren() > 0)
     {
@@ -52,13 +52,13 @@ static void addTables (juce::ValueTree target, juce::ValueTree tree)
     }
 }
 
-jam::String ConfigDirectory::addFileTables (juce::ValueTree target,
+jam::String ConfigDirectory::addFileTables (jam::Model target,
                                             const jam::Bimap<int>& files,
                                             const std::function<jam::String (int)>& getName,
                                             const std::function<juce::File (std::string_view)>& getFile,
                                             const std::function<const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
                                             const std::function<jam::String (std::string_view)>& getDefaultText,
-                                            const std::function<juce::ValueTree (const jam::ConfigDocument&)>& getTree)
+                                            const std::function<jam::Model (const jam::ConfigDocument&)>& getTree)
 {
     jam::String errors {};
 
@@ -96,10 +96,10 @@ jam::String ConfigDirectory::addFileTables (juce::ValueTree target,
     return errors;
 }
 
-void ConfigDirectory::addDefaultTables (juce::ValueTree target,
+void ConfigDirectory::addDefaultTables (jam::Model target,
                                         const jam::Bimap<int>& files,
                                         const std::function<jam::String (int)>& getName,
-                                        const std::function<juce::ValueTree (std::string_view)>& getDefaultTree)
+                                        const std::function<jam::Model (std::string_view)>& getDefaultTree)
 {
     for (auto& [key, stem] : files.get())
     {

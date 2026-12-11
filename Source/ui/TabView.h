@@ -43,7 +43,7 @@ public:
      * @param newModel      Owning model; source of registered parameters.
      * @param existingState The tab's own row, already in the Model.
      */
-    TabView (jam::Model& newModel, juce::ValueTree existingState);
+    TabView (jam::Model& newModel, jam::Model existingState);
     /** @brief Default destructor. */
     ~TabView() override = default;
 
@@ -142,7 +142,7 @@ protected:
      * @param row  Existing pane row that the EditorView adopts.
      * @return The newly constructed EditorView, owned by the caller.
      */
-    std::unique_ptr<jam::OwnedComponent> createChild (const juce::ValueTree& row) override;
+    std::unique_ptr<jam::OwnedComponent> createChild (const jam::Model& row) override;
 
     /**
      * @brief Collapses the pane graph, removes the plugin of the pane, and removes the tab row when no pane remains.
@@ -153,7 +153,7 @@ protected:
      * @param uuid  Identity of the pane being removed.
      * @param row   Pane row of the removed pane.
      */
-    void childRemoved (jam::UUID uuid, const juce::ValueTree& row) override;
+    void childRemoved (jam::UUID uuid, const jam::Model& row) override;
 
 private:
     /** @brief Mints a new pane and mounts it as a child of the graph. */

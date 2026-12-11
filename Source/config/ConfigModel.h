@@ -59,7 +59,7 @@ class ConfigModel
 {
 public:
     /** @brief Handler map of the config events. Each handler receives its key and the changed tree. */
-    using Events = jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (juce::ValueTree&)>;
+    using Events = jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Model&)>;
 
     //==========================================================================
     /**
@@ -110,7 +110,7 @@ public:
         @return The key to look up in @p events.
     */
     static jam::Identifier getEventKey (const Events& events,
-                                         const juce::ValueTree& tree,
+                                         const jam::Model& tree,
                                          const jam::Identifier& property);
 
 private:
@@ -139,7 +139,7 @@ private:
         @param config  Config tree that holds the display and graphics tables.
         @return        The errors of the three loads, joined in that order. Empty when no load fails.
     */
-    jam::String loadResources (const juce::ValueTree& config);
+    jam::String loadResources (const jam::Model& config);
 
     /**
         @brief Installs @c watcher on @c ConfigDirectory::Config::path with @c coalesceMs
