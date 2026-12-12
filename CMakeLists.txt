@@ -226,12 +226,12 @@ juce_set_vst2_sdk_path("${CAST_USER_MODULE_PATH}/sdk/VST2")
 # ==============================================================================
 
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_core")           # JAM Core
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_events")         # Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_debug")          # Debug instruments — console, log, model monitor
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_data_structures")# ValueTree management and data model utilities — model, parameters, JSON conversion
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_gui")            # GUI foundation — Component, Window, widgets and style
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_graphics")       # Graphics utilities, blur, shadows, colours, fonts, mesh
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_animation")      # Foundation animation classes (AnimationBase, AnimationScrollingText)
-juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_freetype")       # Vendored FreeType font rasterization library
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_vulkan")         # Vulkan rendering backend
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_style")          # JAM Style — colour, font, icon and metric ids
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_markdown")       # Clean-room native CommonMark + GFM markdown parsing and rendering
@@ -331,9 +331,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
 target_include_directories(${PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Source"
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/generated"
-    "${CAST_USER_MODULE_PATH}/jam_freetype/freetype/include"
-    "${CAST_JUCE_PATH}/modules/juce_graphics/fonts/harfbuzz"
-    "${CAST_USER_MODULE_PATH}/jam_clap"                      # Vendored <clap/...> headers
+    "${CAST_USER_MODULE_PATH}/jam_clap"            # Vendored <clap/...> headers
 )
 
 if(APPLE)
@@ -356,12 +354,12 @@ target_link_libraries(${PROJECT_NAME}
         juce_audio_processors
         juce_audio_utils
         jam_core
+        jam_events
         jam_debug
         jam_data_structures
         jam_gui
         jam_graphics
         jam_animation
-        jam_freetype
         jam_vulkan
         jam_style
         jam_markdown
@@ -425,13 +423,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE spirvCrossCore)
 
 if(MSVC)
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_freetype/jam_freetype.cpp"
+        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
         PROPERTIES COMPILE_FLAGS "/wd4005 /wd4804"
     )
 else()
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_freetype/jam_freetype.cpp"
-        "${CAST_USER_MODULE_PATH}/jam_freetype/jam_freetype.mm"
+        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
+        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.mm"
         PROPERTIES COMPILE_FLAGS "-Wno-macro-redefined"
     )
     set_source_files_properties(

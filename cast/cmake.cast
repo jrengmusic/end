@@ -237,13 +237,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE spirvCrossCore)
 
 if(MSVC)
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_freetype/jam_freetype.cpp"
+        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
         PROPERTIES COMPILE_FLAGS "/wd4005 /wd4804"
     )
 else()
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_freetype/jam_freetype.cpp"
-        "${CAST_USER_MODULE_PATH}/jam_freetype/jam_freetype.mm"
+        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
+        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.mm"
         PROPERTIES COMPILE_FLAGS "-Wno-macro-redefined"
     )
     set_source_files_properties(

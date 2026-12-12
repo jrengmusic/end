@@ -68,7 +68,7 @@ jam::String ConfigDirectory::addFileTables (jam::Model target,
         const auto& document { getDefaultDocument (fileName) };
         const auto file { getFile (fileName) };
 
-        if (const auto readDocument { jam::ConfigDocument::getOrCreateFileDocument (file, document, [&getDefaultText, &fileName] { return getDefaultText (fileName); }) }; readDocument != nullptr)
+        if (const auto readDocument { jam::ConfigDocument::getOrCreateFileDocument (jam::File { jam::String { file.getFullPathName() } }, document, [&getDefaultText, &fileName] { return getDefaultText (fileName); }) }; readDocument != nullptr)
         {
             jam::Document::Validator::Rules defaultRules {};
             jam::ConfigValidator::addRules (defaultRules, document);

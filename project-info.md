@@ -283,6 +283,8 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +==============+=====================+====================================================================================+
 | @user-module | jam_core            | JAM Core                                                                           |
 +--------------+---------------------+------------------------------------------------------------------------------------+
+| @user-module | jam_events          | Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC       |
++--------------+---------------------+------------------------------------------------------------------------------------+
 | @user-module | jam_debug           | Debug instruments — console, log, model monitor                                    |
 +--------------+---------------------+------------------------------------------------------------------------------------+
 | @user-module | jam_data_structures | ValueTree management and data model utilities — model, parameters, JSON conversion |
@@ -292,8 +294,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | @user-module | jam_graphics        | Graphics utilities, blur, shadows, colours, fonts, mesh                            |
 +--------------+---------------------+------------------------------------------------------------------------------------+
 | @user-module | jam_animation       | Foundation animation classes (AnimationBase, AnimationScrollingText)               |
-+--------------+---------------------+------------------------------------------------------------------------------------+
-| @user-module | jam_freetype        | Vendored FreeType font rasterization library                                       |
 +--------------+---------------------+------------------------------------------------------------------------------------+
 | @user-module | jam_vulkan          | Vulkan rendering backend                                                           |
 +--------------+---------------------+------------------------------------------------------------------------------------+
@@ -397,19 +397,15 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 
 ## include
 
-+-----------+----------------------------------------------------------+-----------------------------+
-| name      | value                                                    | description                 |
-+===========+==========================================================+=============================+
-| source    | `${CMAKE_CURRENT_SOURCE_DIR}/Source`                     |                             |
-+-----------+----------------------------------------------------------+-----------------------------+
-| generated | `${CMAKE_CURRENT_SOURCE_DIR}/Source/generated`           |                             |
-+-----------+----------------------------------------------------------+-----------------------------+
-| freetype  | `${CAST_USER_MODULE_PATH}/jam_freetype/freetype/include` |                             |
-+-----------+----------------------------------------------------------+-----------------------------+
-| harfbuzz  | `${CAST_JUCE_PATH}/modules/juce_graphics/fonts/harfbuzz` |                             |
-+-----------+----------------------------------------------------------+-----------------------------+
-| clap      | `${CAST_USER_MODULE_PATH}/jam_clap`                      | Vendored <clap/...> headers |
-+-----------+----------------------------------------------------------+-----------------------------+
++-----------+------------------------------------------------+-----------------------------+
+| name      | value                                          | description                 |
++===========+================================================+=============================+
+| source    | `${CMAKE_CURRENT_SOURCE_DIR}/Source`           |                             |
++-----------+------------------------------------------------+-----------------------------+
+| generated | `${CMAKE_CURRENT_SOURCE_DIR}/Source/generated` |                             |
++-----------+------------------------------------------------+-----------------------------+
+| clap      | `${CAST_USER_MODULE_PATH}/jam_clap`            | Vendored <clap/...> headers |
++-----------+------------------------------------------------+-----------------------------+
 
 ## layout glob
 

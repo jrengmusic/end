@@ -35,8 +35,8 @@ private:
      *  started (IDE, Finder, terminal), so runtime diagnostics always land
      *  in one known, readable file. */
 
-    jam::debug::Log::Scope logScope { ConfigDirectory::Config::path.getChildFile (
-        jam::String::toFileName (ProjectInfo::projectName, debugLogFileExtension).toJuceString()) };
+    jam::Logger logger { jam::File { jam::String { ConfigDirectory::Config::path.getChildFile (
+        jam::String::toFileName (ProjectInfo::projectName, debugLogFileExtension).toJuceString()).getFullPathName() } } };
 #endif
 
 #if JAM_USING_PROFILER

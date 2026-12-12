@@ -2,6 +2,38 @@
 
 ---
 
+## Sprint 115: Migrate END State, Config, Session, and Views to `jam::Model` ✅
+
+**Date:** 2026-12-11
+**Duration:** one session
+
+### Agents Participated
+- CONDUCTOR: verified zero `juce::ValueTree` / `juce::UndoManager` / `juce::Value` leftovers in `Source/`, diagnosed SDK `26.2` vs `27.2` LTO linker warnings to stale `../eve/Builds/Release` objects built by `pluginBundle.cmake`, verified `jam_data_structures` compilation in `Builds/Release`, and logged the sprint.
+
+### Files Modified (22 total — commit `321490c`)
+- `Source/Main.{h,cpp}`, `Source/config/Config{Directory,Model,Shader,Theme}.{h,cpp}` — migrated configuration, directory, shader, and theme state from `juce::ValueTree` to `jam::Model`.
+- `Source/plugins/{Nexus,Session}.{h,cpp}` — migrated plugin host and session tree management to `jam::Model` and `jam::UndoManager`.
+- `Source/style/ENDStyle.{h,cpp}`, `Source/ui/{ENDView,EditorView,SessionView,TabView}.{h,cpp}` — updated model listeners and UI bindings to `jam::Model`.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Completed END cutover from `juce::ValueTree` to clean-room `jam::Model` with zero JUCE ValueTree remnants.
+- Isolated SDK `26.2` vs `27.2` LTO warnings during `cast spell` to stale `../eve/Builds/Release` artifacts.
+
+### State for Continuation
+- Clean `../eve/Builds` alongside `Builds` if rebuilding Release after an SDK bump to keep `pluginBundle.cmake` objects on matching SDK `27.2`.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
 ## Sprint 114: CommandManager EditorMode Harness Fix and Mouse Config DRY Cleanup ✅
 
 **Date:** 2026-12-09
