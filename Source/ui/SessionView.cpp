@@ -1,11 +1,11 @@
 #include "ui/SessionView.h"
 
-SessionView::SessionView (jam::Model& newModel, jam::Model sessionState)
-    : jam::TabbedComponent { newModel, sessionState }
+SessionView::SessionView (jam::Properties sessionState)
+    : jam::TabbedComponent { sessionState }
 {
     const auto focused { getFocusedChild() };
 
-    for (auto tab : state)
+    for (auto tab : getProperties())
         addTabView (tab);
 
     if (getChildren().contains (focused))
@@ -14,32 +14,32 @@ SessionView::SessionView (jam::Model& newModel, jam::Model sessionState)
 
 void SessionView::add (jam::UUID uuid)
 {
-    jam::Model row { jam::Identifier::toType (Id::tab) };
-    row.setProperty (Id::uuid, uuid.value, nullptr);
-    state.appendChild (row, nullptr);
+    jam::Properties row { jam::Identifier::toType (Id::tab) };
+    row.setProperty (Id::uuid, jam::PropertyValue { uuid.value }, nullptr);
+    getProperties().appendChild (row, nullptr);
 }
 
-void SessionView::valueTreeChildAdded (jam::Model& parentTree, jam::Model& child)
+void SessionView::childAdded (jam::Properties& parentTree, jam::Properties& child)
 {
-    if (parentTree == state and child.hasType (jam::Identifier::toType (Id::tab)))
+    if (parentTree == getProperties() and child.hasType (jam::Identifier::toType (Id::tab)))
         addTabView (child);
     else if (parentTree.hasType (jam::Identifier::toType (Id::plugin)))
         for (const auto& [uuid, tab] : getChildren())
-            if (parentTree.isAChildOf (tab->state))
+            if (parentTree.isAChildOf (tab->getProperties()))
                 setTabName (uuid);
 }
 
-void SessionView::addTabView (const jam::Model& tabRow)
+void SessionView::addTabView (const jam::Properties& tabRow)
 {
     const jam::UUID uuid { jam::PropertyConvert::toInt64 (tabRow.getProperty (Id::uuid)) };
 
-    OwnerComponent::add (uuid, std::make_unique<TabView> (model, tabRow));
+    OwnerComponent::add (uuid, std::make_unique<TabView> (tabRow));
 
-    if (auto* tab { getBar().getTabButton (uuid) })
+    if (auto* tab { getBar().getTabButton (uuid) }; tab != nullptr)
     {
         tab->label.onTextChange = [this, uuid, tab]
         {
-            get (uuid).getValueTree().setProperty (Id::name, jam::PropertyValue { tab->label.getText() }, nullptr);
+            get (uuid).getProperties().setProperty (Id::name, jam::PropertyValue { tab->label.getText() }, nullptr);
         };
 
         tab->label.onEditorHide = [this, uuid, tab]
@@ -47,7 +47,7 @@ void SessionView::addTabView (const jam::Model& tabRow)
             if (tab->label.getText().compare (tab->getButtonText()) == 0)
                 setTabName (uuid);
 
-            if (auto* tabView { getActiveTabView() })
+            if (auto* tabView { getActiveTabView() }; tabView != nullptr)
                 tabView->focusPane (tabView->getFocusedPane());
         };
     }
@@ -56,16 +56,16 @@ void SessionView::addTabView (const jam::Model& tabRow)
     styleSheetChanged();
 }
 
-void SessionView::valueTreeChildRemoved (jam::Model& parentTree, jam::Model& child, int)
+void SessionView::childRemoved (jam::Properties& parentTree, jam::Properties& child, int)
 {
-    if (parentTree == state and child.hasType (jam::Identifier::toType (Id::tab)))
+    if (parentTree == getProperties() and child.hasType (jam::Identifier::toType (Id::tab)))
     {
         OwnerComponent::remove (jam::UUID { jam::PropertyConvert::toInt64 (child.getProperty (Id::uuid)) });
         styleSheetChanged();
     }
 }
 
-void SessionView::childRemoved (jam::UUID uuid, const jam::Model& row)
+void SessionView::childRemoved (jam::UUID uuid, const jam::Properties& row)
 {
     jam::TabbedComponent::childRemoved (uuid, row);
 
@@ -87,24 +87,25 @@ TabView* SessionView::getActiveTabView() noexcept
                : nullptr;
 }
 
-void SessionView::valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property)
+void SessionView::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
-    jam::TabbedComponent::valueTreePropertyChanged (tree, property);
+    jam::TabbedComponent::propertyChanged (tree, property);
 
     const jam::Identifier propertyId { property };
     const auto isFocusOrName { (propertyId == Id::name or propertyId == Id::focusedPane)
                                and (tree.hasType (jam::Identifier::toType (Id::tab)) or tree.hasType (jam::Identifier::toType (Id::pane))) };
     const auto isTerminalTitle { (propertyId == Id::title or propertyId == Id::foregroundProcess or propertyId == Id::cwd)
                                  and tree.hasType (jam::Identifier::toType (Id::terminal)) };
+
     if (isFocusOrName or isTerminalTitle)
     {
         for (const auto& [uuid, child] : getChildren())
-            if (tree == child->state or tree.isAChildOf (child->state))
+            if (tree == child->getProperties() or tree.isAChildOf (child->getProperties()))
                 setTabName (uuid);
     }
 }
 
-jam::String SessionView::getTabName (const jam::Model& tabState) const
+jam::String SessionView::getTabName (const jam::Properties& tabState) const
 {
     const jam::String rename { jam::PropertyConvert::toString (tabState.getProperty (Id::name)) };
 
@@ -113,7 +114,7 @@ jam::String SessionView::getTabName (const jam::Model& tabState) const
 
     const jam::UUID sourceUuid { jam::PropertyConvert::toInt64 (
         tabState.getProperty (Id::focusedPane)) };
-    const auto sourcePane { jam::Model::getChildWithUUID (tabState, sourceUuid) };
+    const auto sourcePane { jam::Properties::getChildWithUUID (tabState, sourceUuid) };
 
     if (sourcePane.isValid())
     {
@@ -144,11 +145,11 @@ jam::String SessionView::getTabName (const jam::Model& tabState) const
 
 void SessionView::setTabName (jam::UUID uuid)
 {
-    if (auto* tab { getBar().getTabButton (uuid) })
+    if (auto* tab { getBar().getTabButton (uuid) }; tab != nullptr)
     {
         if (not tab->label.isBeingEdited())
         {
-            const auto name { getTabName (get (uuid).getValueTree()) };
+            const auto name { getTabName (get (uuid).getProperties()) };
 
             jam::TabbedComponent::setTabName (uuid, name);
         }

@@ -23,7 +23,7 @@
  * of the plugin under the plugin row of the pane.
  * TabView::childRemoved() removes the plugins of its panes through removePlugin().
  */
-class Session : private jam::Model::Listener
+class Session : private jam::Properties::Listener
 {
 public:
     /**
@@ -40,9 +40,9 @@ public:
      * @param newFormatManager    Format manager that creates the plugin instances.
      * @param newKnownPluginList  Known plugin list that receives the scanned plugin files.
      */
-    Session (const jam::Model& row,
+    Session (const jam::Properties& row,
              ENDModel& newModel,
-             jam::Model newSessionsState,
+             jam::Properties newSessionsState,
              juce::AudioProcessorGraph& newGraph,
              juce::AudioProcessorGraph::NodeID newAudioInputId,
              juce::AudioProcessorGraph::NodeID newAudioOutputId,
@@ -87,7 +87,7 @@ public:
      *
      * @param sessions  Sessions row that receives the states.
      */
-    void setPluginStates (jam::Model sessions) const;
+    void setPluginStates (jam::Properties sessions) const;
 
     /**
      * @brief Returns the terminal row of the plugin replica under a pane row.
@@ -98,7 +98,7 @@ public:
      * @param paneRow  Pane row whose plugin replica is read.
      * @return The terminal row, or an invalid tree.
      */
-    static jam::Model getTerminal (const jam::Model& paneRow);
+    static jam::Properties getTerminal (const jam::Properties& paneRow);
 
     /**
      * @brief Returns the first plugin format of a manager that can read a plugin file.
@@ -115,8 +115,8 @@ public:
      */
     juce::AudioPluginFormat* getPluginFormat (const juce::File& file) const;
 
-    /** @brief Tree of the session row. Its identity parameter holds the session identity. */
-    jam::Model state;
+    jam::Properties getProperties() const noexcept;
+    jam::Properties state;
 
 private:
     /**
@@ -132,7 +132,7 @@ private:
      * @param paneRow   Pane row that receives the instance.
      * @param instance  Created plugin instance. The graph takes ownership.
      */
-    void addPlugin (jam::Model paneRow, std::unique_ptr<juce::AudioPluginInstance> instance);
+    void addPlugin (jam::Properties paneRow, std::unique_ptr<juce::AudioPluginInstance> instance);
 
     /**
      * @brief Connects a plugin node to the audio and MIDI processors of the graph.
@@ -152,16 +152,9 @@ private:
      *
      * @param paneRow  Pane row whose Id::plugin property names the file.
      */
-    void loadPlugin (const jam::Model& paneRow);
+    void loadPlugin (const jam::Properties& paneRow);
 
-    /**
-     * @brief Starts the load of each pane row in the subtree of a row that has an Id::plugin property.
-     *
-     * The call visits every descendant of @p row. The constructor calls it with the session row.
-     *
-     * @param row  Root of the subtree to visit.
-     */
-    void loadPlugins (const jam::Model& row);
+    void loadPlugins (const jam::Properties& row);
 
     /**
      * @brief Fills events with one handler for each of Id::plugin, Id::focus and Id::cwd.
@@ -185,11 +178,10 @@ private:
      * @param tree      Tree whose property changed.
      * @param property  Identifier of the changed property. Id::plugin, Id::focus and Id::cwd have an effect.
      */
-    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
-    /** @brief Sessions row, the parent of the session row. The session listens to it. */
-    jam::Model sessionsState;
-
+    jam::Properties properties;
+    jam::Properties sessionsState;
     /** @brief Model that creates the identity parameter of the session row. */
     ENDModel& model;
 
@@ -215,7 +207,7 @@ private:
     jam::HashMap<jam::UUID, juce::AudioProcessorGraph::NodeID> plugins;
 
     /** @brief Handlers keyed by the changed property. registerEvents() fills them. valueTreePropertyChanged() calls the handler of the changed property with the tree. */
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Model&)> events;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Properties&)> events;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Session)

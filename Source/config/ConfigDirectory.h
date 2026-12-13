@@ -27,15 +27,10 @@
     @see jam::Model
     @see ConfigModel
 */
-class ConfigDirectory : public jam::Model
+class ConfigDirectory : public jam::Properties
 {
 public:
-    //==========================================================================
-    /** @brief Constructs by adopting a pre-built subtree as @c state.
-     *  @param initialState  The tree to adopt (forwarded to jam::Model).
-     */
-    explicit ConfigDirectory (jam::Model initialState);
-
+    explicit ConfigDirectory (jam::Properties initialState);
     /** @brief Defaulted — lifetime is bound to the owning @c ConfigModel. */
     virtual ~ConfigDirectory() = default;
 
@@ -121,27 +116,18 @@ public:
      *  @return                    The validation messages of the rejected files, each followed by a newline.
      *                             Empty when every file passes.
      */
-    static jam::String addFileTables (jam::Model target,
+    static jam::String addFileTables (jam::Properties target,
                                       const jam::Bimap<int>& files,
-                                      const std::function<jam::String (int)>& getName,
-                                      const std::function<juce::File (std::string_view)>& getFile,
-                                      const std::function<const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
-                                      const std::function<jam::String (std::string_view)>& getDefaultText,
-                                      const std::function<jam::Model (const jam::ConfigDocument&)>& getTree);
+                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (int)>& getName,
+                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, juce::File (std::string_view)>& getFile,
+                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
+                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (std::string_view)>& getDefaultText,
+                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::Properties (const jam::ConfigDocument&)>& getTree);
 
-    /** @brief Appends the children of the tree of the default document of each file of @p files to @p target.
-     *
-     *  @p getDefaultTree returns the tree of the default document of a filename. No rule runs on the default documents.
-     *
-     *  @param target          Tree that receives the children.
-     *  @param files           Registry of bimap keys to file stems.
-     *  @param getName         Returns the extensioned filename of a key.
-     *  @param getDefaultTree  Returns the tree of the default document of a filename. Its children are appended to @p target.
-     */
-    static void addDefaultTables (jam::Model target,
+    static void addDefaultTables (jam::Properties target,
                                   const jam::Bimap<int>& files,
-                                  const std::function<jam::String (int)>& getName,
-                                  const std::function<jam::Model (std::string_view)>& getDefaultTree);
+                                  const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (int)>& getName,
+                                  const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::Properties (std::string_view)>& getDefaultTree);
 
     //==========================================================================
     /** @brief Read from disk and overlay into @c state.
@@ -149,7 +135,7 @@ public:
      *               passed by the owning ConfigModel.
      *  @return      Accumulated parse/IO error text; empty when successful.
      */
-    virtual jam::String loadFromPath (const juce::var& path) = 0;
+    virtual jam::String loadFromPath (const jam::PropertyValue& path) = 0;
 
     /** @brief Writes the default flex assets of the directory to disk, in a subclass that overrides it.
      *
@@ -159,9 +145,9 @@ public:
      *
      *  @param path  Active config value passed by the owning ConfigModel.
      */
-    virtual void saveToPath (const juce::var& path);
+    virtual void saveToPath (const jam::PropertyValue& path);
 
 private:
     //==========================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ConfigDirectory)
+    JAM_DECLARE_NON_COPYABLE (ConfigDirectory)
 };

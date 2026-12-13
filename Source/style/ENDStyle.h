@@ -5,7 +5,7 @@
 
 class ENDStyle
     : public jam::Instance<ENDStyle>
-    , private jam::Model::Listener
+    , private jam::Properties::Listener
     , private juce::DarkModeSettingListener
 {
 public:
@@ -27,7 +27,7 @@ private:
     jam::HashMap<jam::Identifier, jam::Svg::Flex::Segments> graphics;
     ConfigModel::Events events;
 
-    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
     void darkModeSettingChanged() override;
 
     void registerEvents();
@@ -39,5 +39,5 @@ private:
     void setAppearance();
     void setTheme();
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ENDStyle)
+    JAM_DECLARE_NON_COPYABLE (ENDStyle)
 };

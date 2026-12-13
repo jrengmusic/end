@@ -1,8 +1,8 @@
 #include "ConfigModel.h"
 
-static jam::Model getConfigTree (const jam::ConfigDocument& document)
+static jam::Properties getConfigTree (const jam::ConfigDocument& document)
 {
-    return document.getValueTree (jam::Identifier::toType (Id::config));
+    return document.getProperties (jam::Identifier::toType (Id::config));
 }
 
 static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
@@ -10,9 +10,9 @@ static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
     return *jam::ConfigDocument::getOrCreate (jam::Identifier { fileName });
 }
 
-static jam::Model getDefaultConfig()
+static jam::Properties getDefaultConfig()
 {
-    jam::Model config { jam::Identifier::toType (Id::config) };
+    jam::Properties config { jam::Identifier::toType (Id::config) };
     ConfigDirectory::addDefaultTables (config, *map::FileConfig::getInstance(), ConfigDirectory::Config::getName,
                                       [] (std::string_view fileName) { return getConfigTree (getDefaultDocument (fileName)); });
 
@@ -20,11 +20,11 @@ static jam::Model getDefaultConfig()
 }
 
 ConfigModel::ConfigModel()
-    : jam::Model (getDefaultConfig())
+    : jam::Properties (getDefaultConfig())
 {
     appendChild (theme, nullptr);
 
-    auto graphics { jam::Model::getChildWithName (*this, jam::Identifier::toType (Id::graphics)) };
+    auto graphics { jam::Properties::getChildWithName (*this, jam::Identifier::toType (Id::graphics)) };
     graphics.appendChild (background, nullptr);
     graphics.appendChild (postProcessing, nullptr);
 
@@ -32,40 +32,7 @@ ConfigModel::ConfigModel()
     startWatcher();
 }
 
-namespace
-{
-juce::var propertyToVar (const jam::PropertyValue& v)
-{
-    return std::visit ([] (const auto& val) -> juce::var
-    {
-        using T = std::decay_t<decltype (val)>;
-
-        if constexpr (std::is_same_v<T, std::monostate>)
-            return {};
-        else if constexpr (std::is_same_v<T, bool> or std::is_same_v<T, int> or std::is_same_v<T, double>)
-            return juce::var { val };
-        else if constexpr (std::is_same_v<T, int64_t>)
-            return juce::var { static_cast<juce::int64> (val) };
-        else if constexpr (std::is_same_v<T, jam::String>)
-            return juce::var { val.toJuceString() };
-        else if constexpr (std::is_same_v<T, jam::Strings>)
-        {
-            juce::Array<juce::var> arr;
-
-            for (const auto& s : val)
-                arr.add (s.toJuceString());
-
-            return juce::var { arr };
-        }
-        else if constexpr (std::is_same_v<T, jam::MemoryBlock>)
-            return juce::var { juce::MemoryBlock { val.getData(), val.getSize() } };
-        else
-            return {};
-    }, v);
-}
-}
-
-juce::var ConfigModel::getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept
+jam::PropertyValue ConfigModel::getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept
 {
     const auto row { getChildWithName (type).getChildWithName (jam::Identifier::toType (name)) };
     const auto appearanceText { jam::PropertyConvert::toString (
@@ -73,9 +40,9 @@ juce::var ConfigModel::getRowValue (const jam::Identifier& type, const jam::Iden
             .getChildWithName (jam::Identifier::toType (Id::appearance))
             .getProperty (Id::value)) };
 
-    return propertyToVar (row.hasProperty (Id::dark) and jam::StyleSheet::isDark (jam::Strings::getView (appearanceText))
-                              ? row.getProperty (Id::dark)
-                              : row.getProperty (Id::value));
+    return row.hasProperty (Id::dark) and jam::StyleSheet::isDark (jam::Strings::getView (appearanceText))
+               ? row.getProperty (Id::dark)
+               : row.getProperty (Id::value);
 }
 
 void ConfigModel::saveToPath()
@@ -84,14 +51,12 @@ void ConfigModel::saveToPath()
         ConfigDirectory::Config::path.getParentDirectory(), jam::Strings::getView (ConfigDirectory::Config::path.getFileName()));
 }
 
-jam::String ConfigModel::loadResources (const jam::Model& config)
+jam::String ConfigModel::loadResources (const jam::Properties& config)
 {
     const auto getConfigValue { [&config] (const jam::Identifier& tableType, const jam::Identifier& rowType)
     {
-        return propertyToVar (
-            jam::Model::getChildWithName (config, tableType).getChildWithName (rowType).getProperty (Id::value));
+        return jam::Properties::getChildWithName (config, tableType).getChildWithName (rowType).getProperty (Id::value);
     } };
-
     const auto themeName { getConfigValue (jam::Identifier::toType (Id::display), jam::Identifier::toType (Id::theme)) };
 
     theme.saveToPath (themeName);
@@ -112,7 +77,7 @@ void ConfigModel::loadFromPath()
         saveToPath();
     }
 
-    jam::Model disk { jam::Identifier::toType (Id::config) };
+    jam::Properties disk { jam::Identifier::toType (Id::config) };
     jam::String errors {};
     {
 #if JAM_USING_PROFILER
@@ -129,10 +94,8 @@ void ConfigModel::loadFromPath()
 
     auto config { getDefaultConfig() };
 
-    setValuesFrom (config, disk);
+    jam::Properties::setValuesFrom (config, disk);
 
-    // Load dependent resources BEFORE overlay — setValuesFrom fires parameter
-    // notifications and consumers must read fresh source at that point.
     {
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::configResources };
@@ -140,16 +103,16 @@ void ConfigModel::loadFromPath()
         errors.append (loadResources (config));
     }
 
-    setValuesFrom (config);
+    jam::Properties::setValuesFrom (*this, config);
 
     const jam::String message { errors.isEmpty()
-                                    ? jam::String { getRowValue (jam::Identifier::toType (Id::display), Id::successMessage).toString() }
+                                    ? jam::PropertyConvert::toString (getRowValue (jam::Identifier::toType (Id::display), Id::successMessage))
                                     : errors };
     appModel.setMessage (message);
 }
 
 jam::Identifier ConfigModel::getEventKey (const Events& events,
-                                           const jam::Model& tree,
+                                           const jam::Properties& tree,
                                            const jam::Identifier& property)
 {
     const jam::Identifier typeKey { events.contains (property) ? property : jam::Identifier { tree.getType() } };

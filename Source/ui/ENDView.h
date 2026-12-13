@@ -18,8 +18,7 @@
  */
 class ENDView
     : public jam::Component
-    , public jam::Model::Component<ENDView>
-    , public jam::Model::Listener
+    , public jam::Properties::Listener
     , public jam::KeyListener
     , public juce::ApplicationCommandTarget
 {
@@ -59,8 +58,7 @@ public:
      * @param tree     The ValueTree whose property changed.
      * @param property The identifier of the changed property.
      */
-    void
-    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
     /**
      * @brief Returns the active tab view as the next command target of the view.
@@ -103,7 +101,7 @@ private:
     /** @brief Command manager of the view. It holds the key presses and the key sheet from the keys config. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
 
-    jam::Model getKeys() const;
+    jam::Properties getKeys() const;
     /** @brief Holds a `map::MouseButton` instance, constructed in place. */
     jam::SharedInstance<map::MouseButton> mouseButton { std::in_place };
     /** @brief Holds a `map::EditorMode` instance, constructed in place. */
@@ -254,8 +252,6 @@ private:
 
     /** @brief Session views keyed by session identity. Each view is owned here. */
     jam::HashMap<jam::UUID, std::unique_ptr<SessionView>> sessions;
-    /** @brief Model attachments of the session views, keyed by session identity. */
-    jam::HashMap<jam::UUID, std::unique_ptr<jam::Model::Attachment>> attachments;
     /** @brief Event callbacks keyed by the property, the tree type, or the parent tree type of the changed tree. `valueTreePropertyChanged()` looks the key up with `ConfigModel::getEventKey()`. */
     ConfigModel::Events events;
     /** @brief Member function of TabView that resizes a child by a step along an axis. The pane resize commands store `reducePane` and `expandPane`. */

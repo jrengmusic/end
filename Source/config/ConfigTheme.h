@@ -43,7 +43,7 @@ public:
      *  @param path  Active theme name from ConfigModel.
      *  @return      The markdown and flex validation errors and the missing-directory error. Empty when successful.
      */
-    jam::String loadFromPath (const juce::var& path) override;
+    jam::String loadFromPath (const jam::PropertyValue& path) override;
 
     /** @brief Writes the default flex SVG files to the active theme directory.
      *
@@ -54,9 +54,9 @@ public:
      *
      *  @param path  Active theme name from ConfigModel.
      */
-    void saveToPath (const juce::var& path) override;
+    void saveToPath (const jam::PropertyValue& path) override;
 
 private:
     //==========================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ConfigTheme)
+    JAM_DECLARE_NON_COPYABLE (ConfigTheme)
 };

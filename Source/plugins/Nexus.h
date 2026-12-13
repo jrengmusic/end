@@ -16,8 +16,8 @@
  * hosted plugin of each of its panes, inside this graph.
  */
 class Nexus : public jam::Instance<Nexus>,
-              private juce::Thread,
-              private juce::AsyncUpdater
+              private jam::Thread,
+              private jam::AsyncUpdater
 {
 public:
     /**
@@ -66,18 +66,9 @@ public:
      *
      * @return The copy of the sessions row.
      */
-    jam::Model getSessionsState() const;
+    jam::Properties getSessionsState() const;
 
-    /**
-     * @brief Restores the sessions from a saved sessions row. The call asserts that @p saved has the sessions type,
-     *        and it restores the sessions only when @p saved has that type.
-     *
-     * Each child row of @p saved moves under the sessions row of the model, and a Session adopts it. The cwd and the focused
-     * session of @p saved are then written to the model.
-     *
-     * @param saved  Saved sessions row. Its children are moved out of it.
-     */
-    void setSessionsState (jam::Model saved);
+    void setSessionsState (jam::Properties saved);
 
     /**
      * @brief Returns the host extension with an identifier.
@@ -128,7 +119,7 @@ public:
     static juce::File getManifestFile();
 
     /** @brief Callback that the prompt-painted extension invokes when the profiler prompt is painted. ENDView sets it. */
-    std::function<void()> onPromptPainted;
+    jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void()> onPromptPainted;
 #endif
 
 private:
@@ -213,12 +204,12 @@ private:
      *
      * The bundles stay alive as long as Nexus exists. Each is released with CFRelease.
      */
-    std::vector<std::unique_ptr<std::remove_pointer_t<CFBundleRef>, decltype (&CFRelease)>> bundles;
+    jam::Array<std::unique_ptr<std::remove_pointer_t<CFBundleRef>, decltype (&CFRelease)>> bundles;
 #endif
 
 #if JUCE_WINDOWS
     /** @brief Libraries of the ENAX plugin modules, opened by addPluginModule() and held for the lifetime of Nexus. */
-    juce::OwnedArray<juce::DynamicLibrary> libraries;
+    jam::Owner<juce::DynamicLibrary> libraries;
 #endif
 
     /** @brief Paths of the ENAX plugin modules that addPluginModule() has taken. Each path is held once. */
@@ -261,7 +252,7 @@ private:
      *
      * The member is declared after `sessions`, so it is destroyed before the sessions. Its destructor stops the server.
      */
-    jam::ModelServer server;
+    jam::PropertiesServer server;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Nexus)

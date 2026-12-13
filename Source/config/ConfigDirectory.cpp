@@ -1,11 +1,13 @@
 #include "config/ConfigDirectory.h"
 
-ConfigDirectory::ConfigDirectory (jam::Model initialState)
-    : jam::Model (std::move (initialState))
+ConfigDirectory::ConfigDirectory (jam::Properties initialState)
+    : jam::Properties (std::move (initialState))
 {
 }
 
-void ConfigDirectory::saveToPath (const juce::var&) {}
+void ConfigDirectory::saveToPath (const jam::PropertyValue&)
+{
+}
 
 const juce::File ConfigDirectory::Config::path {
     juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (configDirectoryName)
@@ -41,7 +43,7 @@ juce::File ConfigDirectory::Shaders::getPath (std::string_view shadersName) noex
     return Config::getPath (jam::Strings::getView (Id::shaders.toString())).getChildFile (jam::String { shadersName }.toJuceString());
 }
 
-static void addTables (jam::Model target, jam::Model tree)
+static void addTables (jam::Properties target, jam::Properties tree)
 {
     while (tree.getNumChildren() > 0)
     {
@@ -52,13 +54,13 @@ static void addTables (jam::Model target, jam::Model tree)
     }
 }
 
-jam::String ConfigDirectory::addFileTables (jam::Model target,
+jam::String ConfigDirectory::addFileTables (jam::Properties target,
                                             const jam::Bimap<int>& files,
-                                            const std::function<jam::String (int)>& getName,
-                                            const std::function<juce::File (std::string_view)>& getFile,
-                                            const std::function<const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
-                                            const std::function<jam::String (std::string_view)>& getDefaultText,
-                                            const std::function<jam::Model (const jam::ConfigDocument&)>& getTree)
+                                            const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (int)>& getName,
+                                            const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, juce::File (std::string_view)>& getFile,
+                                            const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
+                                            const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (std::string_view)>& getDefaultText,
+                                            const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::Properties (const jam::ConfigDocument&)>& getTree)
 {
     jam::String errors {};
 
@@ -96,10 +98,10 @@ jam::String ConfigDirectory::addFileTables (jam::Model target,
     return errors;
 }
 
-void ConfigDirectory::addDefaultTables (jam::Model target,
+void ConfigDirectory::addDefaultTables (jam::Properties target,
                                         const jam::Bimap<int>& files,
-                                        const std::function<jam::String (int)>& getName,
-                                        const std::function<jam::Model (std::string_view)>& getDefaultTree)
+                                        const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (int)>& getName,
+                                        const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::Properties (std::string_view)>& getDefaultTree)
 {
     for (auto& [key, stem] : files.get())
     {

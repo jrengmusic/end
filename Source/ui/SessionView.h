@@ -27,10 +27,9 @@ public:
      * Adding a tab makes it the current tab. The focused tab that the row held becomes current only when it is mounted;
      * otherwise the last mounted tab stays current.
      *
-     * @param newModel      Owning model.
      * @param sessionState  Row of the session that holds the tabs.
      */
-    SessionView (jam::Model& newModel, jam::Model sessionState);
+    explicit SessionView (jam::Properties sessionState);
 
     /** @brief Default destructor. */
     ~SessionView() override = default;
@@ -66,38 +65,13 @@ private:
      * @param tree      The ValueTree whose property changed.
      * @param property  The identifier of the changed property.
      */
-    void
-    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
-    /**
-     * @brief Mounts a TabView for a new tab row, or reapplies the owning tab name under a plugin row.
-     *
-     * When a tab row arrives directly under the session row, the call mounts its TabView.
-     * When a child arrives under a plugin row, the call reapplies the name of the owning tab.
-     * Any other added child has no effect.
-     *
-     * @param parentTree  Tree that gained the child.
-     * @param child       Added child tree.
-     */
-    void valueTreeChildAdded (jam::Model& parentTree, jam::Model& child) override;
+    void childAdded (jam::Properties& parentTree, jam::Properties& child) override;
 
-    /**
-     * @brief Unmounts the TabView of each tab row removed from the session row.
-     *
-     * The tab bar takes its depth and position from the theme again.
-     *
-     * @param parentTree  Tree that lost the child. Only the session row unmounts tabs.
-     * @param child       Removed child. A tab row is unmounted.
-     */
-    void valueTreeChildRemoved (jam::Model& parentTree, jam::Model& child, int) override;
+    void childRemoved (jam::Properties& parentTree, jam::Properties& child, int) override;
 
-    /**
-     * @brief Removes the tab from the tab bar. The quit command runs when no tab remains.
-     *
-     * @param uuid  Identity of the removed tab.
-     * @param row   State row of the removed tab.
-     */
-    void childRemoved (jam::UUID uuid, const jam::Model& row) override;
+    void childRemoved (jam::UUID uuid, const jam::Properties& row) override;
 
     /** @brief Reapplies tab bar depth and position from the current theme. */
     void styleSheetChanged() override;
@@ -115,7 +89,7 @@ private:
      * @param tabState  The tab's own ValueTree row.
      * @return The resolved name, or an empty string when no source holds a value.
      */
-    jam::String getTabName (const jam::Model& tabState) const;
+    jam::String getTabName (const jam::Properties& tabState) const;
 
     /**
      * @brief Writes the name from getTabName() to the tab bar and to the tab label.
@@ -137,7 +111,7 @@ private:
      *
      * @param tabRow  Row of the tab to mount.
      */
-    void addTabView (const jam::Model& tabRow);
+    void addTabView (const jam::Properties& tabRow);
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionView)

@@ -5,8 +5,8 @@ static map::ImageResample::value getImageResampleFilter (ConfigModel& config)
 {
     static const jam::SharedInstance<map::ImageResample> imageResample { std::in_place };
 
-    const auto filterName { jam::String {
-        config.getRowValue (jam::Identifier::toType (Id::graphics), Id::filter).toString() } };
+    const auto filterName { jam::PropertyConvert::toString (
+        config.getRowValue (jam::Identifier::toType (Id::graphics), Id::filter)) };
 
     return static_cast<map::ImageResample::value> (
         map::ImageResample::getInstance()->get (filterName));
@@ -20,14 +20,23 @@ extern "C" __attribute__ ((visibility ("default"))) const void* enax_get_extensi
 #endif
 /** @endcond */
 
-const void* enax_get_extension (const char* id) { return Nexus::getInstance()->getExtension (id); }
+const void* enax_get_extension (const char* id)
+{
+    return Nexus::getInstance()->getExtension (id);
+}
 
-ENDApplication::ENDApplication() {}
+ENDApplication::ENDApplication()
+{
+}
 
-ENDApplication::~ENDApplication() { config.removeListener (this); }
+ENDApplication::~ENDApplication()
+{
+    config.removeListener (this);
+    model.getProperties().removeListener (this);
+}
 
-void ENDApplication::valueTreePropertyChanged (jam::Model& tree,
-                                               const jam::Identifier& property)
+void ENDApplication::propertyChanged (jam::Properties& tree,
+                                      const jam::Identifier& property)
 {
     const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
 
@@ -35,9 +44,9 @@ void ENDApplication::valueTreePropertyChanged (jam::Model& tree,
         events.get (key, tree);
 }
 
-void ENDApplication::valueTreeChildAdded (jam::Model& parentTree, jam::Model& child)
+void ENDApplication::childAdded (jam::Properties& parentTree, jam::Properties& child)
 {
-    if (parentTree == model and child.hasType (jam::Identifier::toType (Id::end)))
+    if (parentTree == model.getProperties() and child.hasType (jam::Identifier::toType (Id::end)))
     {
         getOrCreateWindow().toFront (true);
 #if JUCE_MAC
@@ -50,52 +59,52 @@ void ENDApplication::valueTreeChildAdded (jam::Model& parentTree, jam::Model& ch
 void ENDApplication::registerEvents()
 {
     events.add (jam::Identifier::toType (Id::alwaysOnTop),
-                [this] (const jam::Identifier&, jam::Model& row)
+                [this] (const jam::Identifier&, jam::Properties& row)
                 {
                     window->setAlwaysOnTop (jam::PropertyConvert::toBool (row.getProperty (Id::value)));
                 });
 
     events.add (jam::Identifier::toType (Id::titleBarButtons),
-                [this] (const jam::Identifier&, jam::Model& row)
+                [this] (const jam::Identifier&, jam::Properties& row)
                 {
                     window->setWindowButtons (jam::PropertyConvert::toBool (row.getProperty (Id::value)));
                 });
 
     events.add (jam::Identifier::toType (Id::useGpu),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setBackground();
                     setPostProcess();
                 });
 
     events.add (jam::Identifier::toType (Id::background),
-                [this] (const jam::Identifier&, jam::Model& row)
+                [this] (const jam::Identifier&, jam::Properties& row)
                 {
                     if (row.getParent().getType() == jam::Identifier::toType (Id::graphics))
                         setBackground();
                 });
 
     events.add (jam::Identifier::toType (Id::filter),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setBackground();
                     setPostProcess();
                 });
 
     events.add (jam::Identifier::toType (Id::postProcessing),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setPostProcess();
                 });
 
     events.add (jam::Identifier::toType (Id::postProcessingOpacity),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setPostProcessParams();
                 });
 
     events.add (jam::Identifier::toType (Id::postProcessingResolution),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setPostProcessParams();
                 });
@@ -106,13 +115,12 @@ void ENDApplication::setBackground()
     auto* engine { jam::VulkanGraphicsEngine::getInstance() };
     const bool gpuEnabled { engine->isGpuAvailable() };
 
-    const auto projectName {
-        config.getRowValue (jam::Identifier::toType (Id::graphics), Id::background).toString()
-    };
+    const auto projectName { jam::PropertyConvert::toString (
+        config.getRowValue (jam::Identifier::toType (Id::graphics), Id::background)) };
 
     if (gpuEnabled and projectName.isNotEmpty())
     {
-        const auto shaderState { static_cast<const jam::Model&> (config.background) };
+        const auto shaderState { static_cast<const jam::Properties&> (config.background) };
         const auto filter { getImageResampleFilter (config) };
 
         const int shaderFormat { jam::PropertyConvert::toInt (shaderState.getProperty (Id::shaderFormat)) };
@@ -135,17 +143,16 @@ void ENDApplication::setPostProcess()
     auto* engine { jam::VulkanGraphicsEngine::getInstance() };
     const bool gpuEnabled { engine->isGpuAvailable() };
 
-    const auto projectName {
-        config.getRowValue (jam::Identifier::toType (Id::graphics), Id::postProcessing).toString()
-    };
-    const float opacity { config.getRowValue (
-        jam::Identifier::toType (Id::graphics), Id::postProcessingOpacity) };
-    const float resolutionScale { config.getRowValue (
-        jam::Identifier::toType (Id::graphics), Id::postProcessingResolution) };
+    const auto projectName { jam::PropertyConvert::toString (
+        config.getRowValue (jam::Identifier::toType (Id::graphics), Id::postProcessing)) };
+    const float opacity { jam::PropertyConvert::toFloat (config.getRowValue (
+        jam::Identifier::toType (Id::graphics), Id::postProcessingOpacity)) };
+    const float resolutionScale { jam::PropertyConvert::toFloat (config.getRowValue (
+        jam::Identifier::toType (Id::graphics), Id::postProcessingResolution)) };
 
     if (gpuEnabled and projectName.isNotEmpty())
     {
-        const auto shaderState { static_cast<const jam::Model&> (config.postProcessing) };
+        const auto shaderState { static_cast<const jam::Properties&> (config.postProcessing) };
         const auto filter { getImageResampleFilter (config) };
 
         const int shaderFormat { jam::PropertyConvert::toInt (shaderState.getProperty (Id::shaderFormat)) };
@@ -166,9 +173,9 @@ void ENDApplication::setPostProcessParams()
 {
     auto* engine { jam::VulkanGraphicsEngine::getInstance() };
     engine->setPostProcessParams (
-        static_cast<float> (
+        jam::PropertyConvert::toFloat (
             config.getRowValue (jam::Identifier::toType (Id::graphics), Id::postProcessingOpacity)),
-        static_cast<float> (
+        jam::PropertyConvert::toFloat (
             config.getRowValue (jam::Identifier::toType (Id::graphics), Id::postProcessingResolution)));
 }
 
@@ -180,7 +187,8 @@ void ENDApplication::shutdown()
 #endif
         if (window != nullptr)
             destroyWindow();
-        model.removeListener (this);
+
+        model.getProperties().removeListener (this);
 
         if (nexus != nullptr)
         {
@@ -219,13 +227,25 @@ void ENDApplication::systemRequestedQuit()
         quit();
     }
 }
-const juce::String ENDApplication::getApplicationName() { return ProjectInfo::projectName; }
-const juce::String ENDApplication::getApplicationVersion() { return ProjectInfo::versionString; }
-bool ENDApplication::moreThanOneInstanceAllowed() { return true; }
+
+const juce::String ENDApplication::getApplicationName()
+{
+    return ProjectInfo::projectName;
+}
+
+const juce::String ENDApplication::getApplicationVersion()
+{
+    return ProjectInfo::versionString;
+}
+
+bool ENDApplication::moreThanOneInstanceAllowed()
+{
+    return true;
+}
 
 bool ENDApplication::isServer() const noexcept
 {
-    return static_cast<bool> (config.getRowValue (jam::Identifier::toType (Id::display), Id::server));
+    return jam::PropertyConvert::toBool (config.getRowValue (jam::Identifier::toType (Id::display), Id::server));
 }
 
 //==============================================================================
@@ -271,14 +291,14 @@ void ENDApplication::host()
         }
 
         nexus = std::make_unique<Nexus>();
-        model.addListener (this);
+        model.getProperties().addListener (this);
 
         juce::MemoryBlock savedSessions;
 
         if (settings.containsKey (Id::sessions.toString().toJuceString())
             and savedSessions.fromBase64Encoding (settings.getValue (Id::sessions.toString().toJuceString())))
             nexus->setSessionsState (
-                jam::Model::readFromData (savedSessions.getData(), savedSessions.getSize()));
+                jam::Properties::readFromData (savedSessions.getData(), savedSessions.getSize()));
 
         registerEvents();
 
@@ -310,12 +330,12 @@ void ENDApplication::launch()
     }
     else
     {
-        launchConnection = std::make_unique<jam::ModelConnection> (model);
-        launchConnection->connectToSocket (jam::ModelConnection::loopbackAddress,
+        launchConnection = std::make_unique<jam::PropertiesConnection> (model.getProperties());
+        launchConnection->connectToSocket (jam::PropertiesConnection::loopbackAddress,
                                            settings.getIntValue (Id::port.toString().toJuceString()),
-                                           jam::ModelConnection::connectTimeoutMs);
+                                           jam::PropertiesConnection::connectTimeoutMs);
 
-        juce::MessageManager::callAsync (
+        jam::MessageManager::callAsync (
             []
             {
                 quit();
@@ -334,9 +354,9 @@ jam::Window& ENDApplication::getOrCreateWindow()
             window = std::make_unique<jam::Window> (
                 std::make_unique<ENDView>(),
                 ProjectInfo::projectName,
-                static_cast<bool> (
+                jam::PropertyConvert::toBool (
                     config.getRowValue (jam::Identifier::toType (Id::display), Id::alwaysOnTop)),
-                static_cast<bool> (
+                jam::PropertyConvert::toBool (
                     config.getRowValue (jam::Identifier::toType (Id::display), Id::titleBarButtons)));
             window->addKeyListener (static_cast<ENDView*> (window->getContentComponent()));
 
@@ -345,7 +365,7 @@ jam::Window& ENDApplication::getOrCreateWindow()
             window->setVisible (true);
 
 #if JUCE_WINDOWS
-            if (auto* peer { window->getPeer() })
+            if (auto* peer { window->getPeer() }; peer != nullptr)
                 jam::StyleWindow::setForeground (*peer);
 #endif
         }
@@ -380,7 +400,7 @@ void ENDApplication::initialiseVulkan()
     const juce::File cacheFile { cacheDir.getChildFile (
         jam::String::toFileName (ProjectInfo::projectName, jam::Strings::getView (Id::cache))
             .toJuceString()) };
-    const bool canUseGpu { static_cast<bool> (
+    const bool canUseGpu { jam::PropertyConvert::toBool (
         config.getRowValue (jam::Identifier::toType (Id::display), Id::useGpu)) };
 
     const auto maxImageExtent { jam::VulkanGraphicsEngine::getPrimaryDisplayExtent() };

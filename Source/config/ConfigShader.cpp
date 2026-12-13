@@ -1,13 +1,13 @@
 #include "ConfigShader.h"
 
 ConfigShader::ConfigShader (jam::Identifier treeType)
-    : ConfigDirectory (jam::Model (treeType))
+    : ConfigDirectory (jam::Properties (treeType))
 {
 }
 
-jam::String ConfigShader::loadFromPath (const juce::var& path)
+jam::String ConfigShader::loadFromPath (const jam::PropertyValue& path)
 {
-    const juce::File dir { ConfigDirectory::Shaders::getPath (jam::Strings::getView (path.toString())) };
+    const juce::File dir { ConfigDirectory::Shaders::getPath (jam::Strings::getView (jam::PropertyConvert::toString (path))) };
     const auto presetFiles (dir.findChildFiles (
         juce::File::findFiles,
         false,
@@ -18,8 +18,8 @@ jam::String ConfigShader::loadFromPath (const juce::var& path)
     const int format { preset.passes.isEmpty() ? jam::VulkanShaderFormat::shadertoy
                                                : jam::VulkanShaderFormat::slang };
 
-    setValuesFrom (jam::VulkanShaderFormat::load (format, jam::Identifier { getType() }, dir));
-    setProperty (Id::shaderFormat, format, nullptr);
+    jam::Properties::setValuesFrom (*this, jam::VulkanShaderFormat::load (format, jam::Identifier { getType() }, dir));
+    setProperty (Id::shaderFormat, jam::PropertyValue { format }, nullptr);
     setProperty (Id::path, jam::PropertyValue { jam::String { dir.getFullPathName() } }, nullptr);
 
     sendPropertyChangeMessage (jam::Identifier::toType (Id::graphics));

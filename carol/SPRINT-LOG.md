@@ -2,6 +2,48 @@
 
 ---
 
+## Sprint 116: Unified Value, Property, Properties, Model, and Component Seams ✅
+
+**Date:** 2026-12-13
+**Duration:** multi-session
+
+### Agents Participated
+- CONDUCTOR (main session): executed `PLAN-jam-model-properties.md` across `jam`, `eve`, and `end`; consolidated `jam_Utilities.h`; split `jam::SerialContext` and `jam::AsyncUpdater`; extracted `jam::SharedObject<ObjectType>`; fixed EVE/END cursor focus sync and Vulkan Doxygen warnings; logged the sprint.
+- Engineer: implemented Steps 1–10, `jam_Utilities.h`, `SerialContext`/`AsyncUpdater`, `SharedObject`, `Properties::getOrCreate`, and `TextEditor`/`EVEView` focus fixes.
+- AUDITOR (adversary session): audited `jam`, `eve`, and `end`; reported 396 findings (`F1`–`F396`).
+- CONDUCTOR (adversary session): validated all findings via Design by Contract Filter; resolved 361 findings, rejected 34, resolved 12 additional DCF fixes (`C1`–`C12`), ran verification builds for `eve` and `end`, and completed the Doxygen pass with 0 warnings.
+
+### Files Modified (468 paths across `jam`, `eve`, `end`, and `caroline`)
+- `/Users/jreng/Documents/Poems/dev/jam` — `jam_core` (`jam_Utilities.h`, `jam_PropertyValue.h`, `jam_SharedObject.h`, `jam_SerialContext.{h,cpp}`, `jam_Listener.h`, `jam_Document.{h,cpp}`, `jam_ThreadPool.{h,cpp}`), `jam_events` (`jam_AsyncUpdater.{h,cpp}`, `jam_ApplicationBase.{h,cpp}`, `jam_FileWatcher.{h,cpp}`, `jam_MessageManager.{h,cpp}`, `jam_Timer.{h,cpp}`), `jam_data_structures` (`jam_Value.{h,cpp}`, `jam_Property.h`, `jam_Properties.{h,cpp}`, `jam_PropertyConvert.{h,cpp}`, `jam_Parameters.{h,cpp}`, `jam_Model.{h,cpp}`, `jam_PropertiesSynchroniser.{h,cpp}`, `jam_PropertiesConnection.{h,cpp}`, `jam_PropertiesServer.{h,cpp}`), `jam_gui` (`jam_Component.{h,cpp}`, `jam_Registry.{h,cpp}`, `jam_TextEditor.{h,cpp}`, `jam_TextEditorStatusBar.{h,cpp}`, layout, widgets, buttons, windows, style, view), `jam_plugin_bootstrap`, `jam_audio_processors`, `jam_finder`, `jam_debug`, `jam_profiler`, `jam_markdown` (`jam_ModelLayout.{h,cpp}`), `jam_markdown_graphics`, `jam_terminal`, `jam_tui`, `jam_graphics`, `jam_vulkan`, `jam_web`, `jam_dsp`, `jam_mermaid_diagram`, `jam_opentype`, `jam_pdf`, `jam_subprocess`, `jam_model_context_protocol`, `cast/`, `user-modules-info.md`, `user-modules-index.md`.
+- `/Users/jreng/Documents/Poems/dev/eve` — `Source/EVEProcessor.{h,cpp}`, `Source/EVEStandaloneApp.{h,cpp}`, `Source/EVETerminalProcessor.{h,cpp}`, `Source/EVEView.{h,cpp}`, `Source/TerminalMemoryTTY.{h,cpp}`.
+- `/Users/jreng/Documents/Poems/dev/end` — `.project`, `Source/Main.{h,cpp}`, `Source/config/Config{Directory,Model,Shader,Theme}.{h,cpp}`, `Source/end/ENDModel.cpp`, `Source/plugins/{Nexus,Session}.{h,cpp}`, `Source/style/ENDStyle.{h,cpp}`, `Source/ui/{ENDView,EditorView,SessionView,TabView}.{h,cpp}`.
+- `/Users/jreng/Documents/Poems/dev/caroline` — `Source/Toolchain.cpp:306` (`ModelContextClient::open` caller updated for `jam::File`).
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Unified observable data and UI binding into `Value`, `Property`, `Properties`, `Parameters`, and `Model`; purged legacy template `jam_Properties.h`, `ParameterBase`, `ParameterText`, `jam_Traits.h`, and `jam_WidgetBindings.cpp`.
+- Consolidated `jam_Math.h` and single-helper utility headers into `jam_Utilities.h` (`jam::Utilities` plus `jam::*` aliases) and renamed `to_underlying` to `toUnderlying`.
+- Separated off-thread `jam::SerialContext` (`jam_core`) from message-thread `jam::AsyncUpdater` (`jam_events`) across all modules.
+- Extracted `jam::SharedObject<ObjectType>` in `jam_core/memory/jam_SharedObject.h` as the SSOT pooled RAII handle backing `jam::Value` and `jam::Properties`, with out-of-line default constructors.
+- Added `jam::Properties::getOrCreate` overloads, restored `TextEditor` state handover without aliasing, and fixed macOS `Cmd+Q` parity.
+- Synced EVE cursor visibility with keyboard and pane focus (`TextEditor::focusGained`/`focusLost` repaints and `EVEView` `root.giveAwayKeyboardFocus()` on `Id::focus == false`).
+- Resolved 361 validated adversary audit findings and 12 additional DCF fixes (`C1`–`C12`), removed all ephemeral `ODE` logs, and fixed Doxygen warnings in `jam_VulkanGraphics.h:122` and `jam_VulkanGraphicsEngine.h:443`.
+
+### State for Continuation
+- `eve` (`ninja -C Builds/Debug`) and `end` (`ninja -C Builds/Debug`) built cleanly with 0 errors and 0 warnings before the final `TextEditor`/`EVEView` focus and Vulkan Doxygen edits; verify runtime focus behavior after rebuild.
+- `F396` (`/Users/jreng/Documents/Poems/dev/whatdbg/Source/Processor.h:319`) was outside `Audit Scope` and remains open in `whatdbg`.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
 ## Sprint 115: Migrate END State, Config, Session, and Views to `jam::Model` ✅
 
 **Date:** 2026-12-11

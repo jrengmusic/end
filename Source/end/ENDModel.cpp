@@ -5,15 +5,10 @@ ENDModel::ENDModel()
 {
     static constexpr int maximumMessageLength { 4096 };
 
-    auto overlayRow { getOrCreateChildWithName (jam::Identifier::toType (Id::overlay)) };
-    createAndAddParameter<jam::ParameterText> (overlayRow, Id::message, jam::String {}, maximumMessageLength);
+    addText (jam::Identifier::toType (Id::overlay), Id::message, {}, maximumMessageLength);
 }
 
 void ENDModel::setMessage (std::string_view text)
 {
-    auto* param { getParameter<jam::ParameterText> (jam::Identifier::toType (Id::overlay), Id::message) };
-    assert (param != nullptr and "ENDModel::setMessage: the overlay holds the message parameter");
-
-    if (param != nullptr)
-        param->setValue (text);
+    storeValue (jam::Identifier::toType (Id::overlay), Id::message, text.data(), static_cast<int> (text.size()));
 }

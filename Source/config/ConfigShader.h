@@ -49,9 +49,9 @@ public:
      *  @param path  Active shader project name from ConfigModel.
      *  @return      Always empty. This method reports no error.
      */
-    jam::String loadFromPath (const juce::var& path) override;
+    jam::String loadFromPath (const jam::PropertyValue& path) override;
 
 private:
     //==========================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ConfigShader)
+    JAM_DECLARE_NON_COPYABLE (ConfigShader)
 };

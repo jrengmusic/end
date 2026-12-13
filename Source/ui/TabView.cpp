@@ -1,11 +1,13 @@
 #include "ui/TabView.h"
 #include "plugins/Nexus.h"
 
-TabView::TabView (jam::Model& newModel, jam::Model existingState)
-    : jam::MatrixComponent (newModel, existingState)
+TabView::TabView (jam::Properties existingState)
+    : jam::MatrixComponent (existingState)
 {
-    model.createAndAddParameter<jam::ParameterText> (state, Id::name, jam::PropertyConvert::toString (state.getProperty (Id::name)));
-    addChildrenFromState();
+    if (not getProperties().hasProperty (Id::name))
+        getProperties().setProperty (Id::name, jam::PropertyValue { jam::String {} }, nullptr);
+
+    addChildrenFromProperties();
 }
 
 //==============================================================================
@@ -29,22 +31,21 @@ void TabView::addPane (const jam::Identifier& edge)
 
 void TabView::loadPlugin()
 {
-    getFocusedPane().getValueTree().setProperty (Id::plugin, jam::PropertyValue { jam::String { Nexus::getInstance()->getOrCreatePlugin().getFullPathName() } }, nullptr);
+    getFocusedPane().getProperties().setProperty (Id::plugin, jam::PropertyValue { jam::String { Nexus::getInstance()->getOrCreatePlugin().getFullPathName() } }, nullptr);
 }
 
-//==============================================================================
 std::unique_ptr<jam::OwnedComponent> TabView::createChild (jam::UUID uuid)
 {
-    auto child { std::make_unique<EditorView> (model, state, uuid) };
+    auto child { std::make_unique<EditorView> (getProperties(), uuid) };
 
     setCornerMenus (*child);
 
     return child;
 }
 
-std::unique_ptr<jam::OwnedComponent> TabView::createChild (const jam::Model& row)
+std::unique_ptr<jam::OwnedComponent> TabView::createChild (const jam::Properties& row)
 {
-    auto child { std::make_unique<EditorView> (model, row) };
+    auto child { std::make_unique<EditorView> (row) };
 
     setCornerMenus (*child);
 
@@ -57,14 +58,13 @@ void TabView::setCornerMenus (EditorView& child)
     child.setCornerMenuAction ([this] (int result) { handleAreaOptionsResult (result); });
 }
 
-//==============================================================================
-void TabView::childRemoved (jam::UUID uuid, const jam::Model& row)
+void TabView::childRemoved (jam::UUID uuid, const jam::Properties& row)
 {
     MatrixComponent::childRemoved (uuid, row);
-    Nexus::getInstance()->getSession (jam::UUID { jam::PropertyConvert::toInt64 (state.getParent().getProperty (Id::uuid)) }).removePlugin (uuid);
+    Nexus::getInstance()->getSession (jam::UUID { jam::PropertyConvert::toInt64 (getProperties().getParent().getProperty (Id::uuid)) }).removePlugin (uuid);
 
     if (getNumChildren() == 0)
-        state.getParent().removeChild (state, nullptr);
+        getProperties().getParent().removeChild (getProperties(), nullptr);
 }
 
 //==============================================================================
@@ -187,7 +187,7 @@ void TabView::Preview::paint (jam::Graphics& g)
 
 void TabView::showPreview()
 {
-    if (auto* peer { getPeer() })
+    if (auto* peer { getPeer() }; peer != nullptr)
     {
         if (not preview.isOnDesktop())
             preview.addToDesktop (jam::ComponentPeer::windowIgnoresMouseClicks | jam::ComponentPeer::windowIgnoresKeyPresses, peer->getNativeHandle());
@@ -206,7 +206,7 @@ void TabView::paintPreview (jam::Graphics& g)
 
     if (source.isDragging() and componentUnderMouse != nullptr)
     {
-        if (auto* pane { componentUnderMouse->findParentComponentOfClass<jam::PaneComponent>() })
+        if (auto* pane { componentUnderMouse->findParentComponentOfClass<jam::PaneComponent>() }; pane != nullptr)
         {
             const auto mouseDownPosition { pane->getLocalPoint (nullptr, source.getLastMouseDownPosition()).toInt() };
             const auto cursor { pane->getLocalPoint (nullptr, source.getScreenPosition()).toInt() };
@@ -243,7 +243,7 @@ void TabView::paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge, 
                                  + jam::String { tail.getWidth() } + sizeSeparator + jam::String { tail.getHeight() } };
 
     jam::drawMessageOverlay (g, *this, focusedBounds, message, ENDStyle::getInstance()->getOverlayFont(), splitLine, splitVertical,
-                             jam::Strings::getView (ConfigModel::getInstance()->getRowValue (jam::Identifier::toType (Id::pane), Id::splitLine).toString()));
+                             jam::Strings::getView (jam::PropertyConvert::toString (ConfigModel::getInstance()->getRowValue (jam::Identifier::toType (Id::pane), Id::splitLine))));
 }
 
 void TabView::paintJoinPreview (jam::Graphics& g, const jam::Identifier& edge)

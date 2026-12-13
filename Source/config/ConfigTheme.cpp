@@ -1,10 +1,10 @@
 #include "ConfigTheme.h"
 
-static jam::String addFileFlex (jam::Model target, const juce::File& flexDir)
+static jam::String addFileFlex (jam::Properties target, const juce::File& flexDir)
 {
     jam::String errors {};
 
-    target.appendChild (jam::Model::fromFiles (
+    target.appendChild (jam::Properties::fromFiles (
         jam::Identifier::toType (Id::flex),
         map::FileFlex::getInstance()->get(),
         [flexDir, &errors] (int key) -> jam::String
@@ -27,9 +27,9 @@ static jam::String addFileFlex (jam::Model target, const juce::File& flexDir)
     return errors;
 }
 
-static jam::Model getStyleTree (const jam::ConfigDocument& document)
+static jam::Properties getStyleTree (const jam::ConfigDocument& document)
 {
-    return jam::CssDocument::parse (jam::CssWriter {}.getText (document))->getValueTree (jam::Identifier::toType (Id::themes),
+    return jam::CssDocument::parse (jam::CssWriter {}.getText (document))->getProperties (jam::Identifier::toType (Id::themes),
                                                                                          jam::CssDocument::getSheetType (files::themeStyleSheet));
 }
 
@@ -37,7 +37,8 @@ static const jam::String& getOrCreateDefaultText (std::string_view fileName)
 {
     static jam::HashMap<jam::String, jam::String> defaultTexts;
     auto [entry, inserted] { defaultTexts.try_emplace (jam::String { fileName }) };
-    auto& [fileKey, defaultText] = *entry;
+    auto& [fileKey, defaultText] { *entry };
+    jam::ignoreUnused (fileKey);
 
     if (inserted)
         defaultText = BinaryData::getString (jam::String { fileName })
@@ -52,26 +53,26 @@ static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
     return *jam::ConfigDocument::getOrCreate (jam::Identifier { fileName }, getOrCreateDefaultText (fileName));
 }
 
-static jam::Model getDefaultStyleTree (std::string_view fileName)
+static jam::Properties getDefaultStyleTree (std::string_view fileName)
 {
     return jam::CssDocument::getOrCreate (jam::Identifier { jam::String::toFileName (fileName, Extensions::css) },
                                           [fileName] { return jam::CssWriter {}.getText (getDefaultDocument (fileName)); })
-        ->getValueTree (jam::Identifier::toType (Id::themes),
-                        jam::CssDocument::getSheetType (files::themeStyleSheet));
+        ->getProperties (jam::Identifier::toType (Id::themes),
+                         jam::CssDocument::getSheetType (files::themeStyleSheet));
 }
 
-static jam::Model getDefaultThemes()
+static jam::Properties getDefaultThemes()
 {
-    jam::Model themes { jam::Identifier::toType (Id::themes) };
+    jam::Properties themes { jam::Identifier::toType (Id::themes) };
 
     ConfigDirectory::addDefaultTables (themes, *map::FileThemes::getInstance(), ConfigDirectory::Themes::getName, getDefaultStyleTree);
 
-    themes.appendChild (jam::Model::fromFiles (jam::Identifier::toType (Id::flex),
-                                               map::FileFlex::getInstance()->get(),
-                                               [] (int key)
-                                               {
-                                                   return BinaryData::getString (ConfigDirectory::Flex::getName (key));
-                                               }),
+    themes.appendChild (jam::Properties::fromFiles (jam::Identifier::toType (Id::flex),
+                                                    map::FileFlex::getInstance()->get(),
+                                                    [] (int key)
+                                                    {
+                                                        return BinaryData::getString (ConfigDirectory::Flex::getName (key));
+                                                    }),
                         nullptr);
 
     return themes;
@@ -82,12 +83,12 @@ ConfigTheme::ConfigTheme()
 {
 }
 
-void ConfigTheme::saveToPath (const juce::var& path)
+void ConfigTheme::saveToPath (const jam::PropertyValue& path)
 {
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::themeSave };
 #endif
-    const juce::File dir { ConfigDirectory::Themes::getPath (jam::Strings::getView (path.toString())) };
+    const juce::File dir { ConfigDirectory::Themes::getPath (jam::Strings::getView (jam::PropertyConvert::toString (path))) };
 
     jam::File::getOrCreateDirectory (dir.getParentDirectory(), jam::Strings::getView (dir.getFileName()));
 
@@ -103,18 +104,18 @@ void ConfigTheme::saveToPath (const juce::var& path)
     }
 }
 
-jam::String ConfigTheme::loadFromPath (const juce::var& path)
+jam::String ConfigTheme::loadFromPath (const jam::PropertyValue& path)
 {
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::themeLoad };
 #endif
-    const juce::File dir { ConfigDirectory::Themes::getPath (jam::Strings::getView (path.toString())) };
+    const juce::File dir { ConfigDirectory::Themes::getPath (jam::Strings::getView (jam::PropertyConvert::toString (path))) };
     auto themes { getDefaultThemes() };
     jam::String errors {};
 
     if (dir.isDirectory())
     {
-        jam::Model disk { jam::Identifier::toType (Id::themes) };
+        jam::Properties disk { jam::Identifier::toType (Id::themes) };
 
         errors.append (ConfigDirectory::addFileTables (disk,
             *map::FileThemes::getInstance(),
@@ -126,19 +127,19 @@ jam::String ConfigTheme::loadFromPath (const juce::var& path)
 
         errors.append (addFileFlex (disk, dir.getChildFile (Id::flex.toString().toJuceString())));
 
-        setValuesFrom (themes, disk);
-        addChildrenFrom (themes, disk);
+        jam::Properties::setValuesFrom (themes, disk);
+        jam::Properties::addChildrenFrom (themes, disk);
     }
     else
     {
         errors.append (jam::Strings::getView (dir.getFullPathName()));
         errors.append (Id::diagnosticSeparator);
         errors.append (text::English::failMissingDirectory);
-        errors.append (jam::Strings::getView (path.toString()));
+        errors.append (jam::Strings::getView (jam::PropertyConvert::toString (path)));
         jam::Codec::Utf8::appendEncoded (errors, Chars::newline);
     }
 
-    setValuesFrom (themes);
+    jam::Properties::setValuesFrom (*this, themes);
     sendPropertyChangeMessage (jam::Identifier::toType (Id::theme));
 
     return errors;

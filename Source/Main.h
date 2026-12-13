@@ -9,7 +9,7 @@
 
 class ENDApplication
     : public juce::JUCEApplication
-    , private jam::Model::Listener
+    , private jam::Properties::Listener
 {
 public:
     ENDApplication();
@@ -73,7 +73,7 @@ private:
     /** @brief Nexus of the application. host() builds it when the application hosts. */
     std::unique_ptr<Nexus> nexus;
     /** @brief Client connection that launch() opens to the running server. The application owns it, and it is destroyed with the application. */
-    std::unique_ptr<jam::ModelConnection> launchConnection;
+    std::unique_ptr<jam::PropertiesConnection> launchConnection;
     /** @brief Window of the application, created by getOrCreateWindow() and destroyed by destroyWindow(). */
     std::unique_ptr<jam::Window> window;
 
@@ -133,22 +133,10 @@ private:
      *  initialise(), after the window exists. */
     void initialiseVulkan();
 
-    void
-    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
-    /**
-     * @brief Brings the window to the front when an end row is added under the model root.
-     *
-     * A second process requests a launch by sending its whole model root through launchConnection. The server attaches
-     * that root under its model root as an end row, and this call then shows the window. On macOS, the call also shows the
-     * dock icon and makes the process the foreground process.
-     *
-     * @param parentTree  Tree that gained the child.
-     * @param child       Added child.
-     */
-    void valueTreeChildAdded (jam::Model& parentTree, jam::Model& child) override;
-
-    /** @brief Populates @ref events with the callbacks for the config values this application applies: the always-on-top
+    void childAdded (jam::Properties& parentTree, jam::Properties& child) override;
+    /** @brief Populates `events` with the callbacks for the config values this application applies: the always-on-top
      *  and title-bar button settings of the window, the theme, GPU use, background, filter, post-process, and the two
      *  post-process render parameters. */
     void registerEvents();
@@ -163,5 +151,5 @@ private:
     void setPostProcessParams();
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ENDApplication)
+    JAM_DECLARE_NON_COPYABLE (ENDApplication)
 };

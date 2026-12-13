@@ -53,14 +53,12 @@
     @see ENDApplication
 */
 class ConfigModel
-    : public jam::Model
+    : public jam::Properties
     , public jam::Instance<ConfigModel>
     , public jam::File::Watcher::Listener
 {
 public:
-    /** @brief Handler map of the config events. Each handler receives its key and the changed tree. */
-    using Events = jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Model&)>;
-
+    using Events = jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Properties&)>;
     //==========================================================================
     /**
         @brief Construct the model — adopts the CONFIG tree that getDefaultConfig() builds in the init-list,
@@ -96,7 +94,7 @@ public:
         @param name  The key of the row. This function applies @c jam::Format::toType to it to get the row child name.
         @return The value of the row.
     */
-    juce::var getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept;
+    jam::PropertyValue getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept;
 
     /**
         @brief Returns the key of the handler for a property change.
@@ -110,7 +108,7 @@ public:
         @return The key to look up in @p events.
     */
     static jam::Identifier getEventKey (const Events& events,
-                                         const jam::Model& tree,
+                                         const jam::Properties& tree,
                                          const jam::Identifier& property);
 
 private:
@@ -139,7 +137,7 @@ private:
         @param config  Config tree that holds the display and graphics tables.
         @return        The errors of the three loads, joined in that order. Empty when no load fails.
     */
-    jam::String loadResources (const jam::Model& config);
+    jam::String loadResources (const jam::Properties& config);
 
     /**
         @brief Installs @c watcher on @c ConfigDirectory::Config::path with @c coalesceMs

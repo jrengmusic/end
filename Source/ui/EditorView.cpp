@@ -1,7 +1,7 @@
 #include "ui/EditorView.h"
 #include "plugins/Nexus.h"
 
-static jam::Model findAncestorRow (jam::Model tree, const jam::Identifier& type)
+static jam::Properties findAncestorRow (jam::Properties tree, const jam::Identifier& type)
 {
     while (tree.isValid() and tree.getType() != type)
         tree = tree.getParent();
@@ -9,19 +9,19 @@ static jam::Model findAncestorRow (jam::Model tree, const jam::Identifier& type)
     return tree;
 }
 
-EditorView::EditorView (jam::Model& model, jam::Model tabState, jam::UUID uuid)
-    : jam::PaneComponent (model, tabState, jam::Identifier::toType (Id::pane), uuid)
+EditorView::EditorView (jam::Properties tabState, jam::UUID uuid)
+    : jam::PaneComponent (tabState, jam::Identifier::toType (Id::pane), uuid)
 {
     const auto cwd { tabState.getParent().getParent().getProperty (Id::cwd) };
 
     if (jam::PropertyConvert::toString (cwd).isNotEmpty())
-        state.setProperty (Id::cwd, cwd, nullptr);
+        getProperties().setProperty (Id::cwd, cwd, nullptr);
 
     initialise();
 }
 
-EditorView::EditorView (jam::Model& model, const jam::Model& row)
-    : jam::PaneComponent (model, row)
+EditorView::EditorView (const jam::Properties& row)
+    : jam::PaneComponent (row)
 {
     initialise();
 }
@@ -29,20 +29,20 @@ EditorView::EditorView (jam::Model& model, const jam::Model& row)
 void EditorView::initialise()
 {
     registerEvents();
-    state.addListener (this);
+    getProperties().addListener (this);
     addAndMakeVisible (dropTarget);
 
-    if (state.hasProperty (Id::name))
+    if (getProperties().hasProperty (Id::name))
     {
         Nexus::getInstance()->addPluginModule (
-            juce::File { jam::PropertyConvert::toString (state.getProperty (Id::plugin)).toJuceString() });
+            juce::File { jam::PropertyConvert::toString (getProperties().getProperty (Id::plugin)).toJuceString() });
         createProcessorEditor();
     }
 }
 
 EditorView::~EditorView()
 {
-    state.removeListener (this);
+    getProperties().removeListener (this);
 
     if (editor != nullptr)
         getProcessorEditor().processor.editorBeingDeleted (&getProcessorEditor());
@@ -53,7 +53,7 @@ void EditorView::resized()
     jam::PaneComponent::resized();
     dropTarget.setBounds (getLocalBounds());
 
-    const jam::UUID uuid { jam::PropertyConvert::toInt64 (state.getProperty (Id::uuid)) };
+    const jam::UUID uuid { jam::PropertyConvert::toInt64 (getProperties().getProperty (Id::uuid)) };
     auto& session { getSession() };
 
     if (session.contains (uuid))
@@ -64,12 +64,12 @@ void EditorView::resized()
         const int inset { jam::toInt (style.getMetric<float> (Id::paneComponentPadding) + outlineSides * style.getMetric<float> (Id::paneComponentLineThickness)) };
 
         const auto bounds { getLocalBounds().reduced (inset) };
-        auto terminal { Session::getTerminal (state) };
+        auto terminal { Session::getTerminal (getProperties()) };
 
         if (terminal.isValid())
         {
-            terminal.setProperty (Id::width, bounds.getWidth(), nullptr);
-            terminal.setProperty (Id::height, bounds.getHeight(), nullptr);
+            terminal.setProperty (Id::width, jam::PropertyValue { bounds.getWidth() }, nullptr);
+            terminal.setProperty (Id::height, jam::PropertyValue { bounds.getHeight() }, nullptr);
         }
 
         if (editor != nullptr)
@@ -97,13 +97,13 @@ void EditorView::DropTarget::filesDropped (const juce::StringArray& files, int x
         pane.getLocalPoint (this, juce::Point<int> { x, y })) };
 
     matrix.get (matrix.split (edge))
-        .getValueTree()
+        .getProperties()
         .setProperty (Id::plugin, jam::PropertyValue { jam::String { juce::File { files[0] }.getFullPathName() } }, nullptr);
 }
 
 void EditorView::setEditorBounds (juce::Rectangle<int> bounds)
 {
-    assert (editor != nullptr);
+    EXPECT (editor != nullptr);
 
     if (getProcessorEditor().isResizable())
         editor->setBounds (bounds);
@@ -113,7 +113,7 @@ void EditorView::setEditorBounds (juce::Rectangle<int> bounds)
 
 juce::AudioProcessorEditor& EditorView::getProcessorEditor() const
 {
-    assert (editor != nullptr);
+    EXPECT (editor != nullptr);
 
     return static_cast<juce::AudioProcessorEditor&> (editor->getContent());
 }
@@ -150,20 +150,20 @@ bool EditorView::perform (const InvocationInfo& info)
                 table.add (map::CommandId::closeTerminal,
                            [] (const juce::CommandID&, EditorView& pane)
                            {
-                               pane.state.removeProperty (Id::plugin, nullptr);
+                               pane.getProperties().removeProperty (Id::plugin, nullptr);
                            });
 
                 table.add (map::CommandId::closePane,
                            [] (const juce::CommandID&, EditorView& pane)
                            {
                                pane.findParentComponentOfClass<jam::OwnerComponent>()->remove (
-                                   jam::UUID { jam::PropertyConvert::toInt64 (pane.state.getProperty (Id::uuid)) });
+                                   jam::UUID { jam::PropertyConvert::toInt64 (pane.getProperties().getProperty (Id::uuid)) });
                            });
 
                 table.add (map::CommandId::closeTerminalPane,
                            [] (const juce::CommandID&, EditorView& pane)
                            {
-                               auto terminal { Session::getTerminal (pane.state) };
+                               auto terminal { Session::getTerminal (pane.getProperties()) };
 
                                if (jam::PropertyConvert::toString (terminal.getProperty (Id::markdownFile)).isNotEmpty())
                                {
@@ -187,16 +187,16 @@ bool EditorView::perform (const InvocationInfo& info)
 
 void EditorView::setMode (int mode)
 {
-    auto terminal { Session::getTerminal (state) };
+    auto terminal { Session::getTerminal (getProperties()) };
 
     if (terminal.isValid())
-        terminal.setProperty (Id::mode, mode, nullptr);
+        terminal.setProperty (Id::mode, jam::PropertyValue { mode }, nullptr);
 }
 
 void EditorView::registerEvents()
 {
     events.add (Id::shellExited,
-                [this] (const jam::Identifier&, jam::Model& tree)
+                [this] (const jam::Identifier&, jam::Properties& tree)
                 {
                     if (jam::PropertyConvert::toBool (tree.getProperty (Id::shellExited)))
                     {
@@ -206,9 +206,9 @@ void EditorView::registerEvents()
                 });
 
     events.add (Id::plugin,
-                [this] (const jam::Identifier&, jam::Model& tree)
+                [this] (const jam::Identifier&, jam::Properties& tree)
                 {
-                    if (tree == state)
+                    if (tree == getProperties())
                     {
                         if (editor != nullptr)
                         {
@@ -219,9 +219,9 @@ void EditorView::registerEvents()
                 });
 
     events.add (Id::name,
-                [this] (const jam::Identifier&, jam::Model& tree)
+                [this] (const jam::Identifier&, jam::Properties& tree)
                 {
-                    if (tree == state)
+                    if (tree == getProperties())
                     {
                         if (tree.hasProperty (Id::name))
                         {
@@ -235,9 +235,9 @@ void EditorView::registerEvents()
                 });
 
     events.add (Id::focus,
-                [this] (const jam::Identifier&, jam::Model& tree)
+                [this] (const jam::Identifier&, jam::Properties& tree)
                 {
-                    if (tree == state)
+                    if (tree == getProperties())
                     {
                         repaint();
 
@@ -247,28 +247,31 @@ void EditorView::registerEvents()
                 });
 }
 
-void EditorView::valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property)
+void EditorView::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
     const jam::Identifier propertyId { property };
+
     if (events.contains (propertyId))
         events.get (propertyId, tree);
 }
 
-void EditorView::valueTreeChildAdded (jam::Model& parentTree, jam::Model& child)
+void EditorView::childAdded (jam::Properties& parentTree, jam::Properties& child)
 {
-    if (parentTree.hasType (jam::Identifier::toType (Id::plugin)) and parentTree.getParent() == state)
+    if (parentTree.hasType (jam::Identifier::toType (Id::plugin)) and parentTree.getParent() == getProperties())
     {
         auto terminal { child.getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
         if (terminal.isValid())
         {
-            if (state.hasProperty (Id::cwd))
+            auto ownProperties { getProperties() };
+
+            if (ownProperties.hasProperty (Id::cwd))
             {
-                terminal.setProperty (Id::cwd, state.getProperty (Id::cwd), nullptr);
-                state.removeProperty (Id::cwd, nullptr);
+                terminal.setProperty (Id::cwd, ownProperties.getProperty (Id::cwd), nullptr);
+                ownProperties.removeProperty (Id::cwd, nullptr);
             }
 
-            terminal.setProperty (Id::focus, state.getProperty (Id::focus), nullptr);
+            terminal.setProperty (Id::focus, ownProperties.getProperty (Id::focus), nullptr);
             resized();
         }
     }
@@ -276,7 +279,7 @@ void EditorView::valueTreeChildAdded (jam::Model& parentTree, jam::Model& child)
 
 void EditorView::createProcessorEditor()
 {
-    const jam::UUID uuid { jam::PropertyConvert::toInt64 (state.getProperty (Id::uuid)) };
+    const jam::UUID uuid { jam::PropertyConvert::toInt64 (getProperties().getProperty (Id::uuid)) };
     auto& session { getSession() };
 
 #if JAM_USING_PROFILER
@@ -292,13 +295,14 @@ void EditorView::createProcessorEditor()
         dropTarget.toFront (false);
     }
 
-    events.get (Id::focus, state);
+    auto ownProperties { getProperties() };
+    events.get (Id::focus, ownProperties);
 }
 
 Session& EditorView::getSession() const
 {
-    const auto sessionState { findAncestorRow (state, jam::Identifier::toType (Id::session)) };
-    assert (sessionState.isValid());
+    const auto sessionState { findAncestorRow (getProperties(), jam::Identifier::toType (Id::session)) };
+    EXPECT (sessionState.isValid());
 
     const jam::UUID sessionUuid { jam::PropertyConvert::toInt64 (sessionState.getProperty (Id::uuid)) };
     return Nexus::getInstance()->getSession (sessionUuid);

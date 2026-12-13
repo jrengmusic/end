@@ -2,7 +2,7 @@
 
 static bool isPaneFocused (const jam::PaneComponent& pane)
 {
-    return jam::PropertyConvert::toBool (pane.getValueTree().getProperty (Id::focus));
+    return jam::PropertyConvert::toBool (pane.getPropertyValue (Id::focus));
 }
 
 static juce::Rectangle<float> getPaneArea (const jam::StyleSheet& style, const jam::PaneComponent& pane)
@@ -13,8 +13,8 @@ static juce::Rectangle<float> getPaneArea (const jam::StyleSheet& style, const j
 static juce::AffineTransform getVerticalTransform (int position, juce::Rectangle<float> bounds)
 {
     const auto transform { position == map::Position::left
-                               ? juce::AffineTransform::rotation (-jam::Math::halfPi<float>).translated (0.0f, bounds.getHeight())
-                               : juce::AffineTransform::rotation (jam::Math::halfPi<float>).translated (bounds.getWidth(), 0.0f) };
+                               ? juce::AffineTransform::rotation (-jam::Utilities::halfPi<float>).translated (0.0f, bounds.getHeight())
+                               : juce::AffineTransform::rotation (jam::Utilities::halfPi<float>).translated (bounds.getWidth(), 0.0f) };
 
     return transform.translated (bounds.getX(), bounds.getY());
 }
@@ -59,13 +59,13 @@ void ENDStyle::initialiseStyle()
 
 void ENDStyle::darkModeSettingChanged()
 {
-    const jam::String appearanceName { config.getRowValue (jam::Identifier::toType (Id::display), Id::appearance).toString() };
+    const jam::String appearanceName { jam::PropertyConvert::toString (config.getRowValue (jam::Identifier::toType (Id::display), Id::appearance)) };
 
     if (map::Appearance::getInstance()->get (appearanceName) == map::Appearance::automatic)
         setAppearance();
 }
 
-void ENDStyle::valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property)
+void ENDStyle::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
     const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
 
@@ -76,20 +76,20 @@ void ENDStyle::valueTreePropertyChanged (jam::Model& tree, const jam::Identifier
 void ENDStyle::registerEvents()
 {
     events.add (jam::Identifier::toType (Id::theme),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     styleManager->registerStyle (config.getChildWithName (jam::Identifier::toType (Id::themes)));
                     setTheme();
                 });
 
     events.add (jam::Identifier::toType (Id::appearance),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setAppearance();
                 });
 
     events.add (jam::Identifier::toType (Id::tab),
-                [this] (const jam::Identifier&, jam::Model&)
+                [this] (const jam::Identifier&, jam::Properties&)
                 {
                     setAppearance();
                 });
@@ -108,7 +108,7 @@ void ENDStyle::setTheme()
 void ENDStyle::setAppearance()
 {
     auto& style { styleManager->getDefaultStyle() };
-    const jam::String appearanceName { config.getRowValue (jam::Identifier::toType (Id::display), Id::appearance).toString() };
+    const jam::String appearanceName { jam::PropertyConvert::toString (config.getRowValue (jam::Identifier::toType (Id::display), Id::appearance)) };
 
     jam::StyleManager::setAppearance (style, appearanceName);
     jam::Desktop::getInstance().setDefaultStyle (&style);
@@ -118,7 +118,7 @@ void ENDStyle::loadGraphics()
 {
     jam::HashMap<jam::Identifier, jam::Svg::Flex::Segments> newGraphics;
 
-    jam::Model::forEachProperty (jam::Model::getChildWithName (config, jam::Identifier::toType (Id::flex)),
+    jam::Properties::forEachProperty (jam::Properties::getChildWithName (config, jam::Identifier::toType (Id::flex)),
         [&newGraphics] (const jam::Identifier& propertyName, const jam::PropertyValue& value)
         {
             newGraphics.set (propertyName, jam::Svg::Flex::getSegments (jam::Strings::getView (jam::PropertyConvert::toString (value)), {}));
@@ -135,7 +135,7 @@ juce::FontOptions ENDStyle::getOverlayFont() const
 int ENDStyle::getTabBarDepth (const jam::TabbedComponent& tabs) const
 {
     const auto& style { styleManager->getDefaultStyle() };
-    const bool alwaysVisible { static_cast<bool> (config.getRowValue (jam::Identifier::toType (Id::tab), Id::alwaysVisible)) };
+    const bool alwaysVisible { jam::PropertyConvert::toBool (config.getRowValue (jam::Identifier::toType (Id::tab), Id::alwaysVisible)) };
     const bool isHidden { tabs.getNumChildren() <= 1 and not alwaysVisible };
 
     return isHidden ? 0 : jam::toInt (jam::getFontMetrics (style.getFont (Id::tab)).cellHeight * style.getMetric<float> (Id::tabDepth));
@@ -143,19 +143,19 @@ int ENDStyle::getTabBarDepth (const jam::TabbedComponent& tabs) const
 
 int ENDStyle::getTabPosition() const
 {
-    const jam::String positionName { config.getRowValue (jam::Identifier::toType (Id::tab), Id::position).toString() };
+    const jam::String positionName { jam::PropertyConvert::toString (config.getRowValue (jam::Identifier::toType (Id::tab), Id::position)) };
 
     return map::Position::getInstance()->get (positionName);
 }
 
 void ENDStyle::drawTabButton (jam::Graphics& g, const jam::StyleSheet& style, const jam::ButtonSVG& button) const
 {
-    const jam::Identifier stateId { map::ButtonState::getInstance()->get (jam::ButtonSVG::getState (button, button.isOver(), button.isDown())).c_str() };
+    const jam::Identifier stateId { jam::Strings::getView (map::ButtonState::getInstance()->get (jam::ButtonSVG::getState (button, button.isOver(), button.isDown()))) };
 
     if (graphics.contains (stateId))
     {
         const auto* bar { button.findParentComponentOfClass<jam::ButtonBar>() };
-        assert (bar != nullptr and "ENDStyle::drawTabButton: the button sits in a ButtonBar");
+        EXPECT (bar != nullptr);
 
         jam::Svg::Flex::paint (g, style.getAppearanceColours(), graphics.at (stateId), setBarRotation (g, *bar, button.getLocalBounds()));
     }
@@ -189,7 +189,7 @@ void ENDStyle::registerTabPainters()
     style.registerPainter (Id::tabLabel, [] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::Label& label) { drawTabLabel (target, g, label); });
     style.registerTabText ([this] (const jam::StyleSheet&, std::string_view tabName)
     {
-        const bool isUppercase { static_cast<bool> (config.getRowValue (jam::Identifier::toType (Id::tab), Id::uppercase)) };
+        const bool isUppercase { jam::PropertyConvert::toBool (config.getRowValue (jam::Identifier::toType (Id::tab), Id::uppercase)) };
 
         return isUppercase ? jam::String { tabName }.toUpperCase() : jam::String { tabName };
     });
@@ -239,8 +239,15 @@ static const jam::String& getMenuItemIcon (int itemID)
 
 static juce::Colour getMenuItemColour (const jam::StyleSheet& style, bool isHighlighted, const juce::PopupMenu::Item& item)
 {
-    if (isHighlighted and item.isEnabled) return style.findColour (map::ColourId::popupMenuHighlightedTextColourId);
-    if (item.isTicked) return style.findColour (map::ColourId::popupMenuHeaderTextColourId);
+    if (isHighlighted and item.isEnabled)
+    {
+        return style.findColour (map::ColourId::popupMenuHighlightedTextColourId);
+    }
+
+    if (item.isTicked)
+    {
+        return style.findColour (map::ColourId::popupMenuHeaderTextColourId);
+    }
 
     const auto textColour { item.colour != juce::Colour() ? item.colour : style.findColour (map::ColourId::popupMenuTextColourId) };
 
@@ -275,7 +282,7 @@ static void drawMenuItem (const jam::StyleSheet& style, jam::Graphics& g, const 
     const auto metrics { jam::getFontMetrics (font) };
     const auto& icon { getMenuItemIcon (item.itemID) };
     const bool hasSubMenu { item.subMenu != nullptr and item.subMenu->getNumItems() > 0 };
-    auto content { itemArea.reduced (jam::Math::min (style.getMetric<int> (Id::popupMenuItemTextInset), area.getWidth() / style.getMetric<int> (Id::popupMenuItemTextInsetDivisor)), 0) };
+    auto content { itemArea.reduced (jam::Utilities::findMinimum (style.getMetric<int> (Id::popupMenuItemTextInset), area.getWidth() / style.getMetric<int> (Id::popupMenuItemTextInsetDivisor)), 0) };
 
     if (isHighlighted and item.isEnabled)
     {

@@ -27,7 +27,7 @@
  */
 class EditorView
     : public jam::PaneComponent
-    , public jam::Model::Listener
+    , public jam::Properties::Listener
     , public juce::ApplicationCommandTarget
 {
 public:
@@ -37,19 +37,12 @@ public:
      * When the cwd of the sessions row is not empty, the call writes that cwd to the cwd of the pane row. The sessions row is
      * the grandparent of the tab row. valueTreeChildAdded() moves the cwd to the terminal row when the plugin tree attaches.
      *
-     * @param model     Model that owns the pane parameters.
      * @param tabState  Tree of the tab that holds the pane row.
      * @param uuid      Identity of the pane row.
      */
-    EditorView (jam::Model& model, jam::Model tabState, jam::UUID uuid);
+    EditorView (jam::Properties tabState, jam::UUID uuid);
 
-    /**
-     * @brief Adopts an existing pane row, then runs initialise(). The call writes no cwd.
-     *
-     * @param model  Model that owns the pane parameters.
-     * @param row    Existing pane row.
-     */
-    EditorView (jam::Model& model, const jam::Model& row);
+    explicit EditorView (const jam::Properties& row);
 
     /** @brief Stops listening to the pane row and tells the processor that its editor is being deleted. */
     ~EditorView() override;
@@ -192,19 +185,9 @@ private:
      * @param tree      The ValueTree whose property changed.
      * @param property  The identifier of the changed property. Id::shellExited, Id::plugin, Id::name and Id::focus have an effect.
      */
-    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
-    /**
-     * @brief Runs when the plugin row of this pane gains a child. The child is the attached plugin tree.
-     *
-     * When the attached tree holds a terminal row, the call writes the cwd of the pane row to the terminal row, when the pane
-     * row holds a cwd, and removes that cwd from the pane row. It then writes the focus of the pane row to the terminal row,
-     * and runs resized(), which writes the size to the terminal row. Any other child has no effect.
-     *
-     * @param parentTree  Tree that gained the child. Only the plugin row of this pane acts.
-     * @param child       Added child, the attached plugin tree.
-     */
-    void valueTreeChildAdded (jam::Model& parentTree, jam::Model& child) override;
+    void childAdded (jam::Properties& parentTree, jam::Properties& child) override;
 
     /**
      * @brief Creates the editor of the plugin that the session holds for this pane, and mounts it in the pane.
@@ -222,7 +205,7 @@ private:
     std::unique_ptr<jam::JuceComponent> editor;
 
     /** @brief Handlers of the pane row, keyed by the changed property. registerEvents() fills them, and valueTreePropertyChanged() runs them. */
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Model&)> events;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Properties&)> events;
 
     /** @brief Drop target that covers the pane. It stays above the hosted editor. */
     DropTarget dropTarget;

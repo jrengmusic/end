@@ -40,10 +40,9 @@ public:
     /**
      * @brief Constructs the tab's pane graph over an existing tab row, registering the tab's name parameter on state.
      *
-     * @param newModel      Owning model; source of registered parameters.
-     * @param existingState The tab's own row, already in the Model.
+     * @param existingState The tab's own row, already in the Properties tree.
      */
-    TabView (jam::Model& newModel, jam::Model existingState);
+    explicit TabView (jam::Properties existingState);
     /** @brief Default destructor. */
     ~TabView() override = default;
 
@@ -142,18 +141,9 @@ protected:
      * @param row  Existing pane row that the EditorView adopts.
      * @return The newly constructed EditorView, owned by the caller.
      */
-    std::unique_ptr<jam::OwnedComponent> createChild (const jam::Model& row) override;
+    std::unique_ptr<jam::OwnedComponent> createChild (const jam::Properties& row) override;
 
-    /**
-     * @brief Collapses the pane graph, removes the plugin of the pane, and removes the tab row when no pane remains.
-     *
-     * The call runs the matrix childRemoved() first. It then calls Session::removePlugin() on the session of the tab.
-     * When no child remains, the tab row is removed from its parent, and that removal is the last step of the call.
-     *
-     * @param uuid  Identity of the pane being removed.
-     * @param row   Pane row of the removed pane.
-     */
-    void childRemoved (jam::UUID uuid, const jam::Model& row) override;
+    void childRemoved (jam::UUID uuid, const jam::Properties& row) override;
 
 private:
     /** @brief Mints a new pane and mounts it as a child of the graph. */
