@@ -2,6 +2,49 @@
 
 ---
 
+## Sprint 117: Clean-Room Colour, 32-bit Truecolor, Unified Format Metadata, Cast TUI & JUCE Decoupling ✅
+
+**Date:** 2026-12-14
+**Duration:** multi-session
+
+### Agents Participated
+- CONDUCTOR (main session): planned and executed `PLAN-jam-colour-truecolor.md` and `PLAN-unified-format-metadata.md`, migrated `cast` onto `jam::Model`/`jam::Properties`/`jam::Parameters` and `jam::` runtime primitives, fixed `TextEditor` auto-scroll and alternate-screen full-width `winsize`, hardened `jam::debug::LeakDetector`, validated the adversary report, restored `--Markdown--codeFontId: var(--mono);` in `eve` and `end`, verified post-audit builds (`cast` and `end` + `eve`), and logged the sprint.
+- Engineer: implemented clean-room `jam::Colour`, `AttributedString` 32-bit colour table, unified format metadata, `cast` TUI/JAM migrations, `EXPECT_MESSAGE_THREAD`, `LeakDetector` filtering, `Toolchain` `CAST_COLS`/`\x1b[G`, and post-audit compile/link repairs.
+- AUDITOR (adversary session): audited `jam`, `cast`, `eve`, and `end`; reported 289 findings (`F1`–`F289`).
+- CONDUCTOR (adversary session): applied audit fixes across `jam`, `cast`, `eve`, and `end`.
+- Instrumentalist: executed pre-audit and post-audit verification builds (`cast spell --debug` in `cast` and `end` + `eve`) and read-only git evidence.
+
+### Files Modified (156 paths across `jam`, `cast`, `eve`, and `end`)
+- `/Users/jreng/Documents/Poems/dev/jam` — `jam_graphics/colour/jam_Colour.{h,cpp}` (new clean-room `jam::Colour`), `jam_graphics/colours/jam_Colours.{h,cpp}` (OKLab removed, `jam::Colour` migrated), `jam_graphics/text/jam_ShapedText.{h,cpp}`, `jam_graphics/fonts/jam_Typeface.h` (`EXPECT_MESSAGE_THREAD`), `jam_core/text/jam_AttributedString.{h,cpp}` (per-string 32-bit colour table), `jam_core/debug/jam_LeakDetector.{h,cpp}` and `native/jam_StackTrace_{posix,windows}.cpp` (`JamLeakScopedUntracked`, always-on trace to `/tmp/jam-leaks.log`, OS dylib filtering), `jam_core/text/jam_Identifier.cpp`, `jam_core/utilities/jam_Utilities.{h,cpp}` (top-level `jam::` aliases), `jam_events/messages/jam_MessageManager.{h,cpp}` (`EXPECT_MESSAGE_THREAD`), `jam_gui/commands/jam_CommandManager.{h,cpp}` (detached from `juce::ApplicationCommandManager`), `jam_gui/widgets/jam_TextEditor.{h,cpp}` (auto-scroll, `page` minimum height, alternate-screen full-width `winsize`, `jam::UndoManager`/`jam::ThreadPool`), `jam_finder/finder/jam_FinderComponent.cpp` (default `fuzzy` mode), `jam_markdown/document/jam_Markdown{Document,Writer}.cpp`, `jam_terminal/` (`jam_AnsiDocument`, `jam_TerminalEncoder`, `jam_TerminalGraphicsContext`, `jam_TerminalProcessor`, `jam_StyleTerminal`), `jam_tui/`, `jam_vulkan/`, `jam_animation/`, `jam_clap/`, `jam_document/`, `cast/`, `generated/`.
+- `/Users/jreng/Documents/Poems/dev/cast` — `Source/Cast{Application,AppProcessor,Model,Style,View}.{h,cpp}`, `Source/{Model,Processor,Validator,Toolchain,AliasWriter,Jobs,main}.{h,cpp}`, `help/HelpFrames.cpp`, `cast/{.cast-format,identifiers.md,text.md}`, `Source/generated/`, `SPEC.md`, `project-info.md`, `CMakeLists.txt`.
+- `/Users/jreng/Documents/Poems/dev/eve` — `Source/EVEView.cpp` (`Id::page` link-hint collision moved to `lists`, markdown `page` height), `Source/layout/style.css` (Display Serif markdown fonts, `--Markdown--codeFontId: var(--mono);`, Mermaid `@font-face` cleanup), `Source/fonts/DisplaySerif*.ttf` and `DisplaySerifMono*.ttf`, `project-info.md`, `CMakeLists.txt`.
+- `/Users/jreng/Documents/Poems/dev/end` — `Source/config/theme/gfx/style.css` (Display Serif markdown fonts, `--Markdown--codeFontId: var(--mono);`, Mermaid `@font-face` cleanup), `Source/fonts/DisplaySerif*.ttf` and `DisplaySerifMono*.ttf`, `project-info.md`, `CMakeLists.txt`, `carol/SPRINT-LOG.md`.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Implemented clean-room `jam::Colour` in `jam_graphics/colour/` and 32-bit truecolor via `AttributedString` per-string colour table across `ShapedText`, `TerminalEncoder`, `TerminalGraphicsContext`, and `AnsiDocument`; removed OKLab LUT.
+- Folded `RFC-unified-format-metadata.md` across `jam_markdown` and `cast`, including duplicate-key validation in `Validator::isFrontmatterFormat`.
+- Added `TextEditor` `page` minimum viewport height, resolved `EVEView` `Id::page` collision by moving link-hint pagination onto `lists`, bundled `DisplaySerif*.ttf` and `DisplaySerifMono*.ttf` in `eve` and `end`, and preserved `--Markdown--codeFontId: var(--mono);` as default.
+- Migrated `cast` onto `jam::Model`/`jam::Properties`/`jam::Parameters` and replaced `juce::ApplicationCommandManager`, `juce::Timer`, `juce::ThreadPool`, `juce::UndoManager`, and `JUCE_ASSERT_MESSAGE_THREAD` (`EXPECT_MESSAGE_THREAD`) across `jam` and `cast`.
+- Fixed `TextEditor` auto-scroll, alternate-screen full-width `winsize`, `FinderComponent` default `fuzzy` mode, and `cast` child-chain `CAST_COLS` + `\x1b[G` in-place line updates.
+- Hardened `jam::debug::LeakDetector` with `JamLeakScopedUntracked`, always-on `/tmp/jam-leaks.log` tracing, and macOS system-dylib filtering; verified 0 leaks in `cast` and `cast_HelpFrames`.
+- Completed post-audit verification builds (`cast spell --debug` in `cast` and `end` + `eve`) with 0 errors, 0 warnings, 0 assertions, and 0 leaks.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
+
 ## Sprint 116: Unified Value, Property, Properties, Model, and Component Seams ✅
 
 **Date:** 2026-12-13
