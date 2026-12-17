@@ -453,7 +453,7 @@ lifecycle either live and die with the app, or running on bg"*.
   (`cast/bimaps.md:58-96`). `ENDView::perform` dispatches through its `commands` table,
   keyed by `juce::CommandID`. Each operation goes through `invokeDirectly`, from a key, a menu,
   a gesture or a Model row. The pane focus commands are `map::MatrixCommandId`
-  (`jam/cast/gui.md:357-374`), and `MatrixComponent::perform` runs them
+  (`jam/cast/gui_basics.md:357-374`), and `MatrixComponent::perform` runs them
   (`jam_MatrixComponent.cpp:377-393`). Every command of `map::CommandId` has a table entry,
   except `prefix`: a layer-entry row enters its layer in `invokeKey` and is never performed.
 - Workspace verbs: `newTab`, `addPane` (split by edge or append), `closeTerminal`, `closePane`

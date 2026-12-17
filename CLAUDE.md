@@ -103,7 +103,7 @@ or appends to the GitHub release `v<versionString>` of `jrengmusic/end`; notes f
     name is authored in END.
 - Format-bound code that is not a word: `juce-plugin-editor-once-hook.patch` (VST2 client) and
   `juce-plugin-window-focus-hook.patch` (VST2 cross-platform and AU macOS hosts), in
-  `jam/user-modules-info.md`. A move to VST3 needs their behaviour for VST3. CLAP needs ENAX CLAP
+  `jam/modules.md`. A move to VST3 needs their behaviour for VST3. CLAP needs ENAX CLAP
   first.
 - Format-bound code of the lane: `Session::addPlugin` reads the plugin's identity from the raw VST2
   chunk (`getVSTClient()->getChunkData`), and `jam::ModelServer::Connection::messageReceived`

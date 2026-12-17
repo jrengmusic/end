@@ -139,7 +139,7 @@ Supersedes the 2026-07-09 block (which described SessionView/TabView with
 per-consumer attachment maps and the dormant `jam::PaneManager` spec — both
 dead). Describes the landed code:
 
-- **Owner/Owned composite (jam_gui/layout).** One abstraction owns the
+- **Owner/Owned composite (jam_gui_basics/layout).** One abstraction owns the
   container contract at every level:
   `jam::OwnedComponent` (`juce::Component` + `jam::Model::Component
   <OwnedComponent>` CRTP mixin) — state-bound child; holds the
@@ -278,7 +278,7 @@ This pattern avoids separate width/height parameters that would fire two events 
 ## Rendering Engine — jam::CpuGraphicsEngine and jam::VulkanGraphicsEngine
 
 Two JAM engines replace JUCE's default renderers for all painting — panes, chrome, and
-the hosted plugins' editors under ENAX. `jam::Desktop` sets two factories on `jam::ComponentPeer`: the primary one (`VulkanGraphicsEngine::createContextForHandle`) and the fallback one (`CpuGraphicsEngine::createContext`) (`jam_gui/desktop/jam_Desktop.cpp:19-77`). `ComponentPeer::createExternalContext` tries the primary factory, then the host factory, then the fallback factory (`jam_ComponentPeer.cpp:120-141`). Under END, EVE's `engine` rule sets END's factory as the host factory (`jam_ENAXClientExtensions.cpp:21`). `setGpuAvailable` only stores the flag (`jam_VulkanGraphicsEngine.cpp:261-264`).
+the hosted plugins' editors under ENAX. `jam::Desktop` sets two factories on `jam::ComponentPeer`: the primary one (`VulkanGraphicsEngine::createContextForHandle`) and the fallback one (`CpuGraphicsEngine::createContext`) (`jam_gui_basics/desktop/jam_Desktop.cpp:19-77`). `ComponentPeer::createExternalContext` tries the primary factory, then the host factory, then the fallback factory (`jam_ComponentPeer.cpp:120-141`). Under END, EVE's `engine` rule sets END's factory as the host factory (`jam_ENAXClientExtensions.cpp:21`). `setGpuAvailable` only stores the flag (`jam_VulkanGraphicsEngine.cpp:261-264`).
 
 ### Ownership / Lifecycle
 
@@ -450,7 +450,7 @@ file change (markdown/GLSL) → CONFIG state → ID::background / ID::postProces
   background prelude omits the `iScene` macro — using it there is a compile error.
   `iScene` on the post-process path resolves to the engine's `straightAlphaImage`
   (see below), never the premultiplied scene directly.
-- **`jam::VulkanShaderComponent`** — generic `jam::Component` in jam_gui (knows nothing
+- **`jam::VulkanShaderComponent`** — generic `jam::Component` in jam_gui_basics (knows nothing
   of config/gpu), bottom-most View child: owns its `Shader` + repaint timer (`frame_rate`
   Hz, running only while a shader is installed). `paint()` = `render (g, *shader, opacity,
   resolution)`. View tells (`setShader`/`setParams`), never pokes `repaint()`/timer.
@@ -768,7 +768,7 @@ hardcoded to END. The contract is formalised and enforced at run time.
     It does not use the keyboard focus state of END. The matched command is posted
     (`invokeKey (key, state, true)`), so a command that deletes the plugin editor runs
     after the plugin's `ComponentPeer::handleKeyPress` returns
-    (`jam_gui/windows/jam_ComponentPeer.cpp:349-354`).
+    (`jam_gui_basics/windows/jam_ComponentPeer.cpp:349-354`).
   - `Id::enaxMouseEvent` → `&mouseEventCallback`, which forwards the mouse event to
     the peer of the END component at the screen position of the event
     (`jam::Desktop::findComponentAt`, `Nexus.cpp:17-27`). When no END component is
@@ -797,7 +797,7 @@ hardcoded to END. The contract is formalised and enforced at run time.
     `PluginEditorLayout::create` as its `engineRule` (the `layout` member of `EVEProcessor`), so
     `jam_plugin_bootstrap` names no host type. The CPU engine is created in every host
     (`jam_PluginEditorLayout.h:195-202`). The key hook gives END every key before
-    the plugin's components (`jam_gui/windows/jam_ComponentPeer.cpp:349-354`).
+    the plugin's components (`jam_gui_basics/windows/jam_ComponentPeer.cpp:349-354`).
   - `Id::keys`: There is no keys rule. Under END, `EVEView::getViewDefaultKeys` removes the `normal`, `prefix` and `open` rows itself (`eve/Source/EVEView.cpp:739-747`).
   - `Id::server`: under END, the rule connects the plugin's `jam::ModelConnection` to the
     port of `enax.server-port`; elsewhere nothing, so the connection never connects.
@@ -851,7 +851,7 @@ command name, and a widget never reads config.
   (`ENDView.cpp:12`, `:32`, `:418`), `invokeKey` is its one key entry (`:80-83`), and
   `perform` runs the `commands` entry of the command id (`ENDView.cpp:107-115`).
 - **jam `MatrixComponent`.** `map::MatrixCommandId` (`paneLeft`, `paneDown`, `paneUp`,
-  `paneRight`, `focusPane`; `jam/cast/gui.md`) holds the pane focus commands. A direction
+  `paneRight`, `focusPane`; `jam/cast/gui_basics.md`) holds the pane focus commands. A direction
   command finds the neighbour and runs `focusPane`. `MatrixComponent::focusPane (component)` is the one
   writer of the focused pane.
   `ENDView::getNextCommandTarget` gives the commands to the active `TabView`
@@ -859,7 +859,7 @@ command name, and a widget never reads config.
 - **jam `TextEditor`.** `map::TextEditorCommandId` with the default keys
   `map::textEditorKeys` (per platform), the modes `map::textEditorModes` and the
   layers `map::textEditorLayers`, one row per command in table order
-  (`jam/cast/gui.md`). `TextEditor::getDefaultKeys()` builds the default key sheet.
+  (`jam/cast/gui_basics.md`). `TextEditor::getDefaultKeys()` builds the default key sheet.
 - **Plugin binder.** `EVEView::getViewDefaultKeys` joins `TextEditor::getDefaultKeys()` with EVE's own rows. `EVEView::addCommands` keeps a default row only when the config has no row of that name, registers every command target in the view, then sets the key presses (`EVEView.cpp:783-804`).
 - **Mode is per instance.** `jam::CommandManager::setKeyPresses` builds the sheet once:
   one row per key and mode, with the command id, the mode key and the layer; an
