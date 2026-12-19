@@ -171,11 +171,10 @@ void Session::addPlugin (jam::Properties paneRow, std::unique_ptr<juce::AudioPlu
     if (paneRow.hasProperty (Id::state))
     {
         const auto stateProperty { paneRow.getProperty (Id::state) };
-        const auto* savedState { std::get_if<jam::MemoryBlock> (&stateProperty) };
-        EXPECT (savedState != nullptr);
-
-        if (savedState != nullptr)
-            instance->setStateInformation (savedState->getData(), static_cast<int> (savedState->getSize()));
+        const auto* savedState { std::get_if<std::shared_ptr<const jam::MemoryBlock>> (&stateProperty) };
+        EXPECT (savedState != nullptr and *savedState != nullptr);
+        EXPECT ((*savedState)->getSize() <= static_cast<size_t> (std::numeric_limits<int>::max()));
+        instance->setStateInformation ((*savedState)->getData(), static_cast<int> ((*savedState)->getSize()));
 
         paneRow.removeProperty (Id::state, nullptr);
     }
@@ -247,7 +246,7 @@ void Session::setPluginStates (jam::Properties sessions) const
             juce::MemoryBlock block;
             graph.getNodeForId (nodeId)->getProcessor()->getStateInformation (block);
 
-            paneRow.setProperty (Id::state, jam::PropertyValue { jam::MemoryBlock { block.getData(), block.getSize() } }, nullptr);
+            paneRow.setProperty (Id::state, jam::PropertyValue { std::make_shared<const jam::MemoryBlock> (block.getData(), block.getSize()) }, nullptr);
             paneRow.removeChild (paneRow.getChildWithName (jam::Identifier::toType (Id::plugin)), nullptr);
             paneRow.removeProperty (Id::name, nullptr);
         }

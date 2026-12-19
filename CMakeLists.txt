@@ -116,6 +116,8 @@ set(CAST_VULKAN_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../Vulkan")
 
 set(CAST_JUCE_VERSION 8.0.17)
 
+include("${CAST_USER_MODULE_PATH}/generated/jam_Banner.cmake")
+
 find_package(Git REQUIRED)
 
 set(CAST_JUCE_PATCHES
@@ -229,7 +231,7 @@ juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_core")           # JAM C
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_events")         # Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_debug")          # Debug instruments — console, log, model monitor
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_data_structures")# Properties management and data model utilities — model, parameters, JSON conversion
-juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_gui")            # GUI foundation — Component, Window, widgets and style
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_gui_basics")     # GUI foundation — Component, Window, widgets and style
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_graphics")       # Graphics utilities, blur, shadows, colours, fonts, mesh
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_animation")      # Foundation animation classes (AnimationBase, AnimationScrollingText)
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_vulkan")         # Vulkan rendering backend
@@ -241,7 +243,6 @@ juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_clap")           # JAM C
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_audio_devices")  # JAM Audio Device Abstractions
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_terminal")       # VT read-side engine, TTY, protocol
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_profiler")       # Profiler zones — per-thread rings drained to durations per zone
-juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_subprocess")     # JUCE-based subprocess launcher with streaming output and byte-cap truncation
 
 message(STATUS "CAST: user modules added from ${CAST_USER_MODULE_PATH}")
 
@@ -357,7 +358,7 @@ target_link_libraries(${PROJECT_NAME}
         jam_events
         jam_debug
         jam_data_structures
-        jam_gui
+        jam_gui_basics
         jam_graphics
         jam_animation
         jam_vulkan
@@ -369,7 +370,6 @@ target_link_libraries(${PROJECT_NAME}
         jam_audio_devices
         jam_terminal
         jam_profiler
-        jam_subprocess
     PUBLIC
         juce::juce_recommended_config_flags
 )
