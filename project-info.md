@@ -7,10 +7,18 @@
 +==============+====================================+
 | @char        | const char* const                  |
 +--------------+------------------------------------+
-| @user-module | ${CMAKE_CURRENT_SOURCE_DIR}/../jam |
+| @module-path | ${CMAKE_CURRENT_SOURCE_DIR}/../jam |
 +--------------+------------------------------------+
 | @source      | ${CMAKE_CURRENT_SOURCE_DIR}/Source |
 +--------------+------------------------------------+
+
+## root
+
++------+--------------+--------------------+
+| name | value        | description        |
++======+==============+====================+
+| jam  | @module-path | JAM framework root |
++------+--------------+--------------------+
 
 ## project info
 
@@ -63,7 +71,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------------------------+-------------------------------------------------------+----------------------------------------+
 | jucePath                    | ${CMAKE_CURRENT_SOURCE_DIR}/../../JUCE                | JUCE root                              |
 +-----------------------------+-------------------------------------------------------+----------------------------------------+
-| userModulePath              | @user-module                                          | User module root                       |
+| modulePath                  | @module-path                                          | User module root                       |
 +-----------------------------+-------------------------------------------------------+----------------------------------------+
 | vulkanPath                  | ${CMAKE_CURRENT_SOURCE_DIR}/../../Vulkan              | Vulkan SDK root                        |
 +-----------------------------+-------------------------------------------------------+----------------------------------------+
@@ -281,37 +289,37 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +--------------+---------------------+-------------------------------------------------------------------------------------+
 | root         | name                | description                                                                         |
 +==============+=====================+=====================================================================================+
-| @user-module | jam_core            | JAM Core                                                                            |
+| @module-path | jam_core            | JAM Core                                                                            |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_events          | Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC        |
+| @module-path | jam_events          | Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC        |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_debug           | Debug instruments — console, log, model monitor                                     |
+| @module-path | jam_debug           | Debug instruments — console, log, model monitor                                     |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_data_structures | Properties management and data model utilities — model, parameters, JSON conversion |
+| @module-path | jam_data_structures | Properties management and data model utilities — model, parameters, JSON conversion |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_gui_basics      | GUI foundation — Component, Window, widgets and style                               |
+| @module-path | jam_gui_basics      | GUI foundation — Component, Window, widgets and style                               |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_graphics        | Graphics utilities, blur, shadows, colours, fonts, mesh                             |
+| @module-path | jam_graphics        | Graphics utilities, blur, shadows, colours, fonts, mesh                             |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_animation       | Foundation animation classes (AnimationBase, AnimationScrollingText)                |
+| @module-path | jam_animation       | Foundation animation classes (AnimationBase, AnimationScrollingText)                |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_vulkan          | Vulkan rendering backend                                                            |
+| @module-path | jam_vulkan          | Vulkan rendering backend                                                            |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_style           | JAM Style — colour, font, icon and metric ids                                       |
+| @module-path | jam_style           | JAM Style — colour, font, icon and metric ids                                       |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_markdown        | Clean-room native CommonMark + GFM markdown parsing and rendering                   |
+| @module-path | jam_markdown        | Clean-room native CommonMark + GFM markdown parsing and rendering                   |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_document        | Universal line break and reflow over jam::Document (UAX #14)                        |
+| @module-path | jam_document        | Universal line break and reflow over jam::Document (UAX #14)                        |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_web             | HTML authored-subset and CSS Syntax Level 3 subset tokenizers and parsers           |
+| @module-path | jam_web             | HTML authored-subset and CSS Syntax Level 3 subset tokenizers and parsers           |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_clap            | JAM CLAP Plugin Hosting                                                             |
+| @module-path | jam_clap            | JAM CLAP Plugin Hosting                                                             |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_audio_devices   | JAM Audio Device Abstractions                                                       |
+| @module-path | jam_audio_devices   | JAM Audio Device Abstractions                                                       |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_terminal        | VT read-side engine, TTY, protocol                                                  |
+| @module-path | jam_terminal        | VT read-side engine, TTY, protocol                                                  |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
-| @user-module | jam_profiler        | Profiler zones — per-thread rings drained to durations per zone                     |
+| @module-path | jam_profiler        | Profiler zones — per-thread rings drained to durations per zone                     |
 +--------------+---------------------+-------------------------------------------------------------------------------------+
 
 ## juce module
@@ -402,7 +410,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------+------------------------------------------------+-----------------------------+
 | generated | `${CMAKE_CURRENT_SOURCE_DIR}/Source/generated` |                             |
 +-----------+------------------------------------------------+-----------------------------+
-| clap      | `${CAST_USER_MODULE_PATH}/jam_clap`            | Vendored <clap/...> headers |
+| clap      | `${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_clap`            | Vendored <clap/...> headers |
 +-----------+------------------------------------------------+-----------------------------+
 
 ## layout glob
@@ -421,11 +429,11 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +---------------------+-------------------------------------------------------------+---------------------------------------------+
 | svg                 | `${CMAKE_CURRENT_SOURCE_DIR}/Source/config/svg/*.svg`       | Application UI SVG icons                    |
 +---------------------+-------------------------------------------------------------+---------------------------------------------+
-| jamSvg              | `${CAST_USER_MODULE_PATH}/resources/svg/*.svg`              | Shared JAM module SVG icons                 |
+| jamSvg              | `${CMAKE_CURRENT_SOURCE_DIR}/../jam/resources/svg/*.svg`              | Shared JAM module SVG icons                 |
 +---------------------+-------------------------------------------------------------+---------------------------------------------+
-| shaderTemplatesFrag | `${CAST_USER_MODULE_PATH}/jam_vulkan/shader/*.frag`         | Vulkan fragment shader templates            |
+| shaderTemplatesFrag | `${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_vulkan/shader/*.frag`         | Vulkan fragment shader templates            |
 +---------------------+-------------------------------------------------------------+---------------------------------------------+
-| shaderTemplatesVert | `${CAST_USER_MODULE_PATH}/jam_vulkan/shader/*.vert`         | Vulkan vertex shader templates              |
+| shaderTemplatesVert | `${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_vulkan/shader/*.vert`         | Vulkan vertex shader templates              |
 +---------------------+-------------------------------------------------------------+---------------------------------------------+
 | plugins             | `${CMAKE_CURRENT_SOURCE_DIR}/Source/plugins/*.zip`          | Bundled default plugin archives             |
 +---------------------+-------------------------------------------------------------+---------------------------------------------+

@@ -10,5 +10,5 @@ ENDModel::ENDModel()
 
 void ENDModel::setMessage (std::string_view text)
 {
-    storeValue (jam::Identifier::toType (Id::overlay), Id::message, text.data(), static_cast<int> (text.size()));
+    storeValue (jam::Identifier::toType (Id::overlay), Id::message, text);
 }

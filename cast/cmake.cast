@@ -84,7 +84,7 @@ endif()
 # ==============================================================================
 
 set(CAST_JUCE_PATH ":::jucePath:::")
-set(CAST_USER_MODULE_PATH ":::userModulePath:::")
+set(CAST_MODULE_PATH ":::modulePath:::")
 set(CAST_VULKAN_PATH ":::vulkanPath:::")
 
 # ==============================================================================
@@ -95,7 +95,7 @@ set(CAST_JUCE_VERSION :::juceVersion:::)
 
 :::patched-juce:::
 
-juce_set_vst2_sdk_path("${CAST_USER_MODULE_PATH}/sdk/VST2")
+juce_set_vst2_sdk_path("${CAST_MODULE_PATH}/sdk/VST2")
 
 # ==============================================================================
 # MODULES — user framework modules
@@ -103,7 +103,7 @@ juce_set_vst2_sdk_path("${CAST_USER_MODULE_PATH}/sdk/VST2")
 
 :::[list]:::
 
-message(STATUS "CAST: user modules added from ${CAST_USER_MODULE_PATH}")
+message(STATUS "CAST: user modules added from ${CAST_MODULE_PATH}")
 
 # ==============================================================================
 # TARGET — the application declaration
@@ -148,8 +148,8 @@ endif()
 file(GLOB CAST_MODULE_SOURCES
     "${CAST_JUCE_PATH}/modules/*/*.cpp"
     "${CAST_JUCE_PATH}/modules/*/*.mm"
-    "${CAST_USER_MODULE_PATH}/*/*.cpp"
-    "${CAST_USER_MODULE_PATH}/*/*.mm"
+    "${CAST_MODULE_PATH}/*/*.cpp"
+    "${CAST_MODULE_PATH}/*/*.mm"
 )
 
 set_source_files_properties(${CAST_MODULE_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
@@ -216,14 +216,14 @@ if(APPLE)
 elseif(WIN32)
     add_library(shadercCombined STATIC IMPORTED GLOBAL)
     set_target_properties(shadercCombined PROPERTIES
-        IMPORTED_LOCATION "${CAST_USER_MODULE_PATH}/jam_vulkan/lib/shaderc_combined.lib"
-        IMPORTED_LOCATION_DEBUG "${CAST_USER_MODULE_PATH}/jam_vulkan/lib/shaderc_combinedd.lib"
+        IMPORTED_LOCATION "${CAST_MODULE_PATH}/jam_vulkan/lib/shaderc_combined.lib"
+        IMPORTED_LOCATION_DEBUG "${CAST_MODULE_PATH}/jam_vulkan/lib/shaderc_combinedd.lib"
     )
     target_link_libraries(${PROJECT_NAME} PRIVATE shadercCombined)
     add_library(spirvCrossCore STATIC IMPORTED GLOBAL)
     set_target_properties(spirvCrossCore PROPERTIES
-        IMPORTED_LOCATION "${CAST_USER_MODULE_PATH}/jam_vulkan/lib/spirv-cross-core.lib"
-        IMPORTED_LOCATION_DEBUG "${CAST_USER_MODULE_PATH}/jam_vulkan/lib/spirv-cross-cored.lib"
+        IMPORTED_LOCATION "${CAST_MODULE_PATH}/jam_vulkan/lib/spirv-cross-core.lib"
+        IMPORTED_LOCATION_DEBUG "${CAST_MODULE_PATH}/jam_vulkan/lib/spirv-cross-cored.lib"
         INTERFACE_INCLUDE_DIRECTORIES "${CAST_VULKAN_PATH}/Include"
     )
     target_link_options(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:/PDBPAGESIZE:16384>)
@@ -237,18 +237,18 @@ target_link_libraries(${PROJECT_NAME} PRIVATE spirvCrossCore)
 
 if(MSVC)
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
+        "${CAST_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
         PROPERTIES COMPILE_FLAGS "/wd4005 /wd4804"
     )
 else()
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
-        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.mm"
+        "${CAST_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
+        "${CAST_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.mm"
         PROPERTIES COMPILE_FLAGS "-Wno-macro-redefined"
     )
     set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_vulkan/jam_vulkan.cpp"
-        "${CAST_USER_MODULE_PATH}/jam_vulkan/jam_vulkan.mm"
+        "${CAST_MODULE_PATH}/jam_vulkan/jam_vulkan.cpp"
+        "${CAST_MODULE_PATH}/jam_vulkan/jam_vulkan.mm"
         PROPERTIES COMPILE_FLAGS "-Wno-nullability-completeness -Wno-nullability-extension -fno-strict-aliasing"
     )
 endif()
@@ -289,12 +289,12 @@ if(NOT EXISTS "${CAST_VULKAN_GLSLC}")
     message(FATAL_ERROR "CAST: glslc not found at ${CAST_VULKAN_GLSLC}")
 endif()
 
-set(CAST_SHADER_INCLUDE_DIR "${CAST_USER_MODULE_PATH}/resources/shaders")
+set(CAST_SHADER_INCLUDE_DIR "${CAST_MODULE_PATH}/resources/shaders")
 
 file(GLOB_RECURSE CAST_SHADER_SOURCES CONFIGURE_DEPENDS
-    "${CAST_USER_MODULE_PATH}/resources/shaders/*.vert"
-    "${CAST_USER_MODULE_PATH}/resources/shaders/*.frag"
-    "${CAST_USER_MODULE_PATH}/resources/shaders/*.comp"
+    "${CAST_MODULE_PATH}/resources/shaders/*.vert"
+    "${CAST_MODULE_PATH}/resources/shaders/*.frag"
+    "${CAST_MODULE_PATH}/resources/shaders/*.comp"
 )
 
 set(CAST_SHADER_SPV_DIR "${CMAKE_CURRENT_BINARY_DIR}/spv")
