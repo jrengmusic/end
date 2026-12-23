@@ -2,6 +2,51 @@
 
 ---
 
+## Sprint 119: One-Pane Keyboard Focus, Debug Quit Delay, Install Over an Unwritable Bundle, Nested `cast` Console ✅
+
+**Date:** 2026-12-23
+**Duration:** one session
+**Scope:** regressions that ARCHITECT reported after Sprint 118. The code is in `jam` (Sprint 222) and `cast` (Sprint 22). This entry is the record for `end`.
+
+### Agents Participated
+- CONDUCTOR: found each cause by reads, validated each change, resolved the audit findings, wrote the doxygen, corrected `ARCHITECTURE.md`, logged the sprint.
+- Engineer: implemented the fixes in `jam`, `cast` and the END install step.
+- Auditor (three slices): focus and END install; `cast` nested run; `jam` console, banner and leak detector.
+- Instrumentalist (`caroline`): Debug builds, the leak trace test and the doxygen target.
+
+### Files Modified
+- `ARCHITECTURE.md:225` — `addChildrenFromProperties` is the name that the code uses.
+- `ARCHITECTURE.md:793` — `EditorView::childAdded` is the name that the code uses.
+- `cast/cmake.cast` and `CMakeLists.txt` — the install step moves an unwritable bundle aside before it copies the new one. ARCHITECT committed the file in `0c779b8` and `e2d3a49`.
+- `CLAUDE.md` — the last sprint line.
+- `carol/SPRINT-LOG.md` — this entry. Sprint 114 leaves the log, because the log keeps five entries.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [ ] ARCHITECT's runtime test of the one-pane focus fix is open.
+
+### Problems Solved
+- **A click on the only pane did not give the keyboard focus back.** `jam::Component` recorded the focus while the window did not have it. The next click then found the pane already focused and did nothing. `jam::Component` now records the focus only when the peer has it.
+- **A Debug build closed about 10 s after the last pane.** The leak detector symbolicated each open allocation at quit, system allocations included. The quit now takes about 1 s.
+- **`ditto: Permission denied` in the install step.** The build account cannot write to the installed bundle. The step now moves that bundle aside and copies the new one, with no `sudo`.
+- **Audit.** The focus and install slice gave 4 findings. All 4 are fixed.
+- **Checks.** `cast project-info.md --debug` (EVE included) and `ninja doxygen` give no error and no warning, after the audit fixes and after the doxygen.
+- **Leak trace.** END Debug reports one known MoltenVK leak. A deliberate leak was reported with its correct call site.
+
+### State for Continuation
+- ARCHITECT tests the one-pane focus fix in the running application.
+- `PLAN-end-juce-free.md` Part B (Steps 8 to 10) is open.
+- The JUCE-free plans of `scout`, `ggwp` and `stamp` wait for ARCHITECT's lock.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261123T181545` — each daemon instance needs its own settings tree (unchanged).
+
+---
 ## Sprint 118: END JUCE-Free Cutover (Clean Room Stage 9 Part A) ✅
 
 **Date:** 2026-12-23
@@ -189,37 +234,3 @@
 - None
 
 ---
-## Sprint 114: CommandManager EditorMode Harness Fix and Mouse Config DRY Cleanup ✅
-
-**Date:** 2026-12-09
-**Duration:** one session
-
-### Agents Participated
-- CONDUCTOR: Diagnosed `CommandManager::setKeyPresses` compile error during `jam` verification build, coordinated audit and Doxygen pass, and logged the sprint.
-- Engineer: Added `editorMode` member to `ENDView`, updated `setKeyPresses` call sites, and deduplicated `ENDView::setMouseConfig()`.
-- Auditor (`END Repository Auditor`): Independent audit of `ENDView.{h,cpp}` and entangled callers; reported 1 pre-existing Low DRY finding at `Source/ui/ENDView.cpp:417-422`, resolved.
-- Instrumentalist (`caroline`): Verified `cast/spell.md --debug` build of `EVE.vst` and `END.app` (0 errors, 0 warnings).
-
-### Files Modified (2 total)
-- `Source/ui/ENDView.h:105-106` — added `jam::SharedInstance<map::EditorMode> editorMode { std::in_place };` with Doxygen block.
-- `Source/ui/ENDView.cpp:29,396,414-425` — passed `*editorMode` to `CommandManager::setKeyPresses` and replaced 3x repeated mouse-button lookup in `setMouseConfig()` with a local lambda using `mouseButton->get(...)`.
-
-### Alignment Check
-- [x] BLESSED principles followed
-- [x] NAMES.md adhered
-- [x] MANIFESTO.md principles applied
-
-### Problems Solved
-- Fixed `CommandManager::setKeyPresses` 1-argument caller mismatch in `ENDView.cpp:29,396`.
-- Removed 3x duplicated `map::MouseButton` config lookup in `ENDView::setMouseConfig()`.
-
-### State for Continuation
-- None — sprint fully closed, nothing open.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- None
-
-- Then COUNSELOR runs Remaining 2, and continues with Remaining 3 and 4.

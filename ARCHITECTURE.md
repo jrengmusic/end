@@ -222,7 +222,7 @@ its row again, so the keyboard focus follows. Every path runs that function:
 a click (`MatrixComponent::mouseDown`, the matrix
 listens to the mouse of its descendants), the four direction commands, `split`, the survivor
 in `childRemoved`, `TabView::add`, `EditorView::DropTarget::fileDragEnter`, and the end of a
-tab rename (`SessionView::addTabView`). `childAdded` and `addChildrenFromState` write no focus.
+tab rename (`SessionView::addTabView`). `childAdded` and `addChildrenFromProperties` write no focus.
 `TabbedComponent::changeCallback` writes `focusedTab`, from the tab bar. `setFocusedChild` is
 protected. Focus is told downward only: on a change of its focused-child parameter or of its
 own row's `Id::focus`, the owner writes 0 to each other child row first, then 1 to the focused
@@ -790,7 +790,7 @@ hardcoded to END. The contract is formalised and enforced at run time.
   `PluginWrapper::openEditor` calls `setOpaque (false)` on the editor under `isEND()`. On the host
   side, `jam::PluginWindow` and its native container are not opaque.
 - **Focus.** END owns focus. END writes the plugin's `focus` row from the pane row's
-  `Id::focus`: `Session::registerEvents` on each change, and `EditorView::valueTreeChildAdded`
+  `Id::focus`: `Session::registerEvents` on each change, and `EditorView::childAdded`
   when the plugin tree attaches. END gives keyboard focus to the editor of the focused pane
   (`EditorView::registerEvents`, the `Id::focus` event), and EVE passes it to its default
   component (`PluginEditor::focusGained`). A new EVE editor reads the row itself: it takes keyboard

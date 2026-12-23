@@ -8,7 +8,7 @@ the ENAX contract; END hosts CLAP, VST2, VST3 and AU; EVE has no CLAP lane)\
 
 ## Current State
 
-- **Last sprint:** Sprint 118: END JUCE-Free Cutover (Clean Room Stage 9 Part A) ✅.
+- **Last sprint:** Sprint 119: One-Pane Keyboard Focus, Debug Quit Delay, Install Over an Unwritable Bundle, Nested `cast` Console ✅.
 - **Active debts (`DEBT.md`):**
 
   - `DEBT-20261123T181545` — each daemon instance needs its own settings tree
