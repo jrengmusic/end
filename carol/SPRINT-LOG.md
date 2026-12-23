@@ -62,7 +62,7 @@
 - The signed Release waits for `eve` Step 46 (`PLAN-end-juce-free.md:361`). The installed `/Applications/END.app` is the JUCE build 0.0.1.
 - Part B (`PLAN-end-juce-free.md`, Steps 8 to 10; `jam/TODO-jam-clean-room-juce.md:211-212`) is the next sprint: `jam_vulkan` under GPU memory pressure.
 - Windows build: check `jam_PluginWindow_windows.cpp`, `jam_Menu_windows.cpp`, `resources.rc` and `jam_vulkan/lib/build.bat`.
-- ARCHITECT decides three document facts: the JUCE sentence at `README.md:20`; whether `comparison.md` still describes `END`; the Linux claim at `README.md:109` and `SPEC.md:540`, because `project-info.md` `## pack` has only macOS and Windows.
+- ARCHITECT decided three document facts. The JUCE sentence of `README.md`: *"no"*, deleted. The subject of `comparison.md`: *"eve"*, the document describes `EVE`, and a note marks the features that `END` supplies as its host. The Linux claim at `README.md:109` and `SPEC.md:540`: *"stay"*.
 - `sandbox` has no remote and holds other uncommitted work, so its one changed file is not committed.
 
 ### Debts Paid

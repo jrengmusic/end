@@ -1212,8 +1212,13 @@ COMMAND codesign --verify --verbose "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>"
 
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
 COMMAND ${CMAKE_COMMAND} -E make_directory "/Applications"
-COMMAND ditto "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>" "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
+COMMAND ${CMAKE_COMMAND} -E rm -rf "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>.tmp"
+COMMAND ditto "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>" "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>.tmp"
+COMMAND sh -c "test ! -e \"$1\" -o -w \"$1\" || mv \"$1\" \"$1.`uuidgen`.old\"" sh "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
+COMMAND ${CMAKE_COMMAND} -E rm -rf "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
+COMMAND ${CMAKE_COMMAND} -E rename "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>.tmp" "/Applications/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
             COMMENT "CAST: install ${PROJECT_NAME}"
+            VERBATIM
         )
     endif()
 endif()

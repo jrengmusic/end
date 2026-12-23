@@ -259,6 +259,7 @@ if(APPLE)
 :::install-directory:::
 :::install-copy:::
             COMMENT "CAST: install ${PROJECT_NAME}"
+            VERBATIM
         )
     endif()
 endif()
@@ -360,7 +361,11 @@ COMMAND ${CMAKE_COMMAND} -E make_directory ":::installDirectory:::"
 ```
 
 ```install-copy
-COMMAND ditto "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>" ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
+COMMAND ${CMAKE_COMMAND} -E rm -rf ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>.tmp"
+COMMAND ditto "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>" ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>.tmp"
+COMMAND sh -c "test ! -e \"$1\" -o -w \"$1\" || mv \"$1\" \"$1.`uuidgen`.old\"" sh ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
+COMMAND ${CMAKE_COMMAND} -E rm -rf ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
+COMMAND ${CMAKE_COMMAND} -E rename ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>.tmp" ":::installDirectory:::/$<TARGET_BUNDLE_DIR_NAME:${PROJECT_NAME}>"
 ```
 
 ```xattr

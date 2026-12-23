@@ -17,7 +17,7 @@ Most modern popular terminals available today (as this README is written) fall i
 
 ## Architecture
 
-END's architecture is nowhere to be found in any published open source terminal project. This is beyond any training data any existing LLM could have been trained on. The peculiar choice of JUCE — a framework notoriously designed for building cross-platform audio plugins — may be counterintuitive to those unfamiliar with the stack.
+END's architecture is nowhere to be found in any published open source terminal project. This is beyond any training data any existing LLM could have been trained on.
 
 This is my domain-specific expertise. A domain where lock-free threads and block-free message threads are non-negotiable. END is built upon that exact philosophy. No mutex anywhere. An architectural pattern that has tripped even the most advanced pattern-matching clankers from truly comprehending the machinery.
 
