@@ -105,8 +105,8 @@ Two independent global state trees (both `jam::Instance<T>` globally-owned insta
 
 ```
 ConfigModel (Id::config)                    ENDModel (Id::end)
-  display (theme, size, zoomStep, ...)        WINDOW
-  graphics (gpu, background, filter,          SESSIONS — the topology
+  display (theme, size, zoomStep, gpu, ...)   WINDOW
+  graphics (background, filter,               SESSIONS — the topology
     frameRate, ...)
     BACKGROUND (ConfigShader tree —             (Id::focusedSession; the focused
       shader source properties)                  pane is the TAB row's focusedPane)
@@ -313,8 +313,8 @@ VulkanGraphicsEngine::createContextForHandle (handle, …)
   GPU available
     → getOrCreateGraphics (handle): one VulkanGraphics per peer
     → jam::VulkanLowLevelGraphicsContext
-  no Vulkan context made (macOS)
-    → CpuGraphicsEngine::createContext (height, scale)
+  no Vulkan context made
+    → no context: ComponentPeer::createExternalContext tries the host factory, then the fallback factory
 ```
 
 **CPU lane** — `jam::CpuLowLevelGraphicsContext`, a `jam::GraphicsContext`, draws through Core
@@ -397,13 +397,14 @@ file in the shader project directory, keyed by its extensionless stem, lexicogra
 order; `Common`/`Image` special) + mandatory Image pass. Driven entirely by config
 (`display.md` graphics table; `ConfigShader` enumerates the project directory into
 its state tree; hot reload = init path). A shader file change starts no reload:
-`ConfigModel::fileChanged` accepts only md and svg files. A shader edit loads with the
-`reload` command, or with the next md or svg change:
+`ConfigModel::fileChanged` accepts only the md and svg files of END: the files directly in the
+config folder and the files under `themes/`. A shader edit loads with the `reload` command, or
+with the next change of such a file:
 
 ```
 config load → CONFIG state → Id::background / Id::postProcessing event
-  → View funnel — full recompile (setBackground / setPostProcess) or cheap
-    param-only path (setBackgroundParams / setPostProcessParams)
+  → View funnel — each reload compiles the shaders that are set (setBackground /
+    setPostProcess); a changed param also runs setBackgroundParams / setPostProcessParams
   → jam::VulkanShaderCompiler (shaderc, vendored + isolated in jam_vulkan) → jam::VulkanShader → consumer
 ```
 
@@ -412,8 +413,9 @@ config load → CONFIG state → Id::background / Id::postProcessing event
   names+bytes — content-derived identity, no counter; identical recompile = cache hit).
   Public const fields, zero getters. Presentation params (opacity, resolution, frame rate)
   are NOT in the descriptor — they travel explicitly (`render (g, shader, opacity,
-  resolution)`, `setShader`/`setParams`, `setPostProcess`/`setPostProcessParams`), so
-  param-only config changes never recompile.
+  resolution)`, `setShader`/`setParams`, `setPostProcess`/`setPostProcessParams`). Each
+  reload sends the BACKGROUND and POST_PROCESSING events (`ConfigShader::loadFromPath`), so
+  each reload compiles the shaders that are set, also when only a param changed.
 - **`jam::VulkanShaderCompiler`** (`jam_vulkan/shader/jam_VulkanShaderCompiler.{h,cpp}`) wraps
   each pass with the engine-owned prelude (set-0 bindless declarations, `ShaderUniforms`
   push-constant block — byte-exact mirror of `jam_VulkanShaderUniforms.h`, `channels[21]`
@@ -658,14 +660,14 @@ submits + presents only when the count reaches zero.
 - **registerParameters (model)** creates one `jam::Parameters::Attachment` on `Id::message` with a showMessage callback.
 - **Writers** call `ENDModel::setMessage (text)`, which stores the text slot (any thread, lock-free).
 - **Delivery:** the attachment delivers to showMessage on MESSAGE THREAD.
-- Called from `ConfigModel` (load success/error).
+- Called from `ConfigModel` (load success/error), `Nexus::run` (audio device error) and `Session::loadPlugin` (plugin load error).
 
 ---
 
 ## Config Chain
 
 ```
-binary defaults (BinaryData, built once into ConfigModel::state at construction)
+binary defaults (BinaryData, built into a CONFIG tree at construction and again on each load)
 markdown files on disk (overlay — ~/.config/end/*.md, themes/<name>/*.md)
   → ConfigDirectory::addFileTables: jam::ConfigDocument::getOrCreateFileDocument
     writes the default text when a file is missing or its
@@ -673,8 +675,11 @@ markdown files on disk (overlay — ~/.config/end/*.md, themes/<name>/*.md)
     binary front matter + the markdown of style.css for theme.md). ConfigModel::
     saveToPath and ConfigTheme::saveToPath create the folders and the flex svg files
   → ConfigModel::watcher (jam::FileWatcher) detects a change;
-    ConfigModel::fileChanged accepts the md and svg extensions
-  → ConfigModel::fileChanged tells ConfigModel::loadFromPath() to re-read: per file,
+    ConfigModel::fileChanged accepts the md and svg files directly in the config folder
+    and under themes/. A hosted plugin keeps its own files in a subfolder (EVE: eve/),
+    and reloads them itself, so END ignores them
+  → ConfigModel::fileChanged triggers one ConfigModel::loadFromPath() for each batch of
+    changes. It re-reads: per file,
     ConfigDirectory::addFileTables validates the disk document with the
     jam::ConfigValidator rules and the rules of the binary document, then appends
     the tree that its getTree function gives: ConfigDocument::getProperties for
@@ -683,15 +688,15 @@ markdown files on disk (overlay — ~/.config/end/*.md, themes/<name>/*.md)
     (THEMES, style). theme.md
     is the markdown of style.css, written by ConfigDocument::toDocument (CssDocument)
     (the same jam path EVE's PluginEditorLayout uses)
-  → ConfigModel::state properties updated via setValuesFrom (one overlay pass); a
+  → the CONFIG tree (ConfigModel is a jam::Properties) is updated via setValuesFrom (one overlay pass); a
     failed file or table adds nothing, so its binary rows stay
   → ConfigModel::getRowValue returns a row's dark value while display.md appearance
     (AUTO follows the OS, via jam::StyleSheet::isDark) is dark
   → propertyChanged fires on all listeners
   → each listener reacts: ENDStyle registers the THEMES tree in
     jam::StyleManager and sets the theme and the appearance; ENDApplication
-    applies the window flags (alwaysOnTop, titleBarButtons), the theme cascade and
-    the shaders; ENDView applies the background and mouse config.
+    applies the window flags (alwaysOnTop, titleBarButtons) and the shaders;
+    ENDView applies the background params, the mouse config and the keys.
 ```
 
 Config delivery: consumers listen on ConfigModel's tree. No referTo. No manual distribution cascade. Standard `jam::Properties::Listener` chain. A load or validation failure's accumulated error text (or the success message on a clean load) is written to `MessageOverlay` via `ENDModel::setMessage`.
@@ -714,12 +719,12 @@ literal hosting relationship:
 | ParameterAttachment | `jam::Parameters::Attachment` |
 | Plugin's audio clock | The plugin's own clock |
 | PluginEditor | The hosted plugin's own `jam::AudioProcessorEditor`, created via `createEditor()` when the pane row receives `Id::name`, after layout, and parented by `EditorView` (`EditorView::createProcessorEditor`) |
-| Host automation | The plugin tree only (SPEC section 1.5). `Session::addPlugin` reads the state of the instance once (`getStateInformation`). It appends a held row with only the type and the `Id::uuid` of that state under the `plugin` child of the pane row. The plugin connects its own `jam::PropertiesConnection` (a member of the processor, after its model) to the `jam::PropertiesServer` of `Nexus`, which serves the tree of `ENDModel`. The first message is the complete plugin tree. The server connection creates its synchroniser, then replaces the held row that has the same `Id::uuid` with the synced tree (`jam::PropertiesServer::Connection::messageReceived`). `EditorView::childAdded` reacts to that child. It writes on the attached `terminal` row, in this order: the pane row `cwd` (a new pane only; the pane row loses it), the `focus` of the pane row, and the `width` and `height` of the pane (`EditorView::resized`). Later END writes `focus` when the pane row's `Id::focus` changes (`Session::registerEvents`), `mode` from the `normal` and `open` actions (`EditorView::setMode`), an empty `markdownFile` from the close key (`EditorView::perform`, `closeTerminalPane`), and the size on each `EditorView::resized`. `Session` keeps the `cwd` of the last focused terminal on the sessions row, and the new-row constructor of `EditorView` copies it to every new pane row (add, split, corner drag, file drop). EVE sets its editor size from the rows. A hosted VST2 editor is not resizable by its host, so `EditorView::setEditorBounds` only moves it. A pane split or swap moves rows (remove, then add), so the life of a connection does not follow its place in the tree. The server drops a connection only when its peer disconnects: `Connection::connectionLost` removes its tree, then tells its owner (`jam::PropertiesServer::removeConnection`) |
+| Host automation | The plugin tree only (SPEC section 1.5). `Session::addPlugin` reads the state of the instance once (`getStateInformation`). It appends a held row with only the type and the `Id::uuid` of that state under the `plugin` child of the pane row. The plugin connects its own `jam::PropertiesConnection` (a member of the processor, after its model) to the `jam::PropertiesServer` of `Nexus`, which serves the tree of `ENDModel`. The first message is the complete plugin tree. The server connection creates its synchroniser, then replaces the held row that has the same `Id::uuid` with the synced tree (`jam::PropertiesServer::Connection::messageReceived`). `EditorView::childAdded` reacts to that child. It writes on the attached `terminal` row, in this order: the pane row `cwd` (a new pane only; the pane row loses it), the `focus` of the pane row, and the `width` and `height` of the pane (`EditorView::resized`). Later END writes `focus` when the pane row's `Id::focus` changes (`Session::registerEvents`), `mode` from the `normal` and `open` actions (`EditorView::setMode`), `visualMode` from the `visualCharacter`, `visualLine` and `visualBlock` actions (`EditorView::setVisualMode`), an empty `markdownFile` from the close key (`EditorView::perform`, `closeTerminalPane`), and the size on each `EditorView::resized`. `Session` keeps the `cwd` of the last focused terminal on the sessions row, and the new-row constructor of `EditorView` copies it to every new pane row (add, split, corner drag, file drop). EVE sets its editor size from the rows. A hosted VST2 editor is not resizable by its host, so `EditorView::setEditorBounds` only moves it. A pane split or swap moves rows (remove, then add), so the life of a connection does not follow its place in the tree. The server drops a connection only when its peer disconnects: `Connection::connectionLost` removes its tree, then tells its owner (`jam::PropertiesServer::removeConnection`) |
 
 ### Hosting Contract
 
 - END hosts any CLAP, VST2, VST3 or AU plugin (`Nexus::addFormats`).
-- One load path: the `loadPlugin (plugin)` action writes the plugin file into `Id::plugin` of the focused pane row. The default argument is the bundle that `Nexus::getOrCreatePlugin` returns, the first entry of the plugin archive. A dropped plugin file is the override. `Session` reacts to that Model event.
+- One load path: `TabView::loadPlugin` takes no argument. It writes the bundle that `Nexus::getOrCreatePlugin` returns, the first entry of the plugin archive, into `Id::plugin` of the focused pane row. A dropped plugin file is written into `Id::plugin` of its new pane row (`EditorView::DropTarget::filesDropped`). `Session` reacts to that Model event.
 - One split path: `ENDView::addPane (edge)` splits the focused pane in half, or adds a pane. The split keys, `newTab` and a file drop each run it, then `loadPlugin` (`ENDView::registerSplitActions`, `ENDView::registerTabActions`, `EditorView::DropTarget::filesDropped`). The new-row constructor of `EditorView` writes the `cwd` of the sessions row to the new pane row, and the attach tells it to the plugin. The end of a corner drag invokes `splitVertical`, `splitHorizontal` or a join command (`TabView::mouseUp`), so it takes the same path as the keys.
 - Lifecycle: `ENDApplication` owns `ENDModel`, `ConfigModel` and the window. It creates `Nexus` and the window only in the process that hosts. With the `server` row false, that is the process that the system launched. With `server` true, it is the process that a launch starts detached with `--server` (SPEC section 1.8). `ENDApplication::systemRequestedQuit` ends the process, or destroys the window and keeps `Nexus`. `ENDView` builds its views from the rows that exist (`ENDView::addSessions`). `ENDApplication::settings` is `END.settings` only when `ENDApplication::isServer` is true. Otherwise it is `jam::File {}`, which `jam::PropertiesFile` neither reads nor writes, so a standalone launch starts with a new Model. At shutdown, the process that hosts saves the sessions to the `sessions` key of `settings` (`Nexus::getSessionsState`, which holds each plugin's `getStateInformation` blob as `state`). `ENDApplication::host` restores them before the window (`Nexus::setSessionsState`, the adopt constructor of `Session`, and `setStateInformation` in `Session::addPlugin` before the graph adds the plugin).
 - EVE is held from construction: `Nexus::registerEVE` holds the module of the EVE bundle and, on macOS, registers its Audio Unit. `Session::loadPlugin` gets the description of the file at each load.
@@ -826,6 +831,10 @@ command name, and a widget never reads config.
   (`ENDView` constructor and its KEYS event), `ENDView::keyPressed` gives a key to `invokeKey`, and
   `ENDView::perform` runs the `commands` entry of the command id. `ENDView` gives the default keys
   of `jam::TextEditor` and the KEYS tree to `jam::CommandManager::setKeyPresses`, which joins them.
+  The mode commands of a pane are ids of `map::TextEditorCommandId` (`normal`, `visualCharacter`,
+  `visualLine`, `visualBlock`), because the `TextEditor` owns the mode. `ENDView` runs them on the
+  focused pane: `EditorView::setMode` and `EditorView::setVisualMode` write the `terminal` row, and
+  the `TextEditor` of the plugin reacts to that row as it reacts to its own keys.
 - **jam `MatrixComponent`.** `map::MatrixCommandId` (`paneLeft`, `paneDown`, `paneUp`,
   `paneRight`, `focusPane`; `jam/cast/gui_basics.md`) holds the pane focus commands. A direction
   command finds the neighbour and runs `focusPane`. `MatrixComponent::focusPane (component)` is the one
@@ -838,7 +847,7 @@ command name, and a widget never reads config.
 - **Plugin binder.** `EVEView::addCommands` gives `TextEditor::getDefaultKeys()` and EVE's own key rows to `jam::CommandManager::setKeyPresses`, which joins them. It first registers every command target in the view.
 - **Mode is per instance.** `jam::CommandManager::setKeyPresses` builds the sheet once:
   one row per key and mode, with the command id, the mode key and the layer; an
-  unknown mode token asserts. `invokeKey` is the one key entry: it compares a row's
+  unknown mode token gives no row. `invokeKey` is the one key entry: it compares a row's
   mode and layer with the caller's own state. The sheet is the only key table. The TextEditor mode is the host parameter `mode`, attached
   to the editor's node (`TextEditor::bindToModel`).
 - **Layers and sequences.** A row's `layer` names its layer; an empty layer is the

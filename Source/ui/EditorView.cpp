@@ -184,6 +184,14 @@ void EditorView::setMode (int mode)
         terminal.setProperty (Id::mode, jam::PropertyValue { mode }, nullptr);
 }
 
+void EditorView::setVisualMode (int visualMode)
+{
+    auto terminal { Session::getTerminal (getProperties()) };
+
+    if (terminal.isValid())
+        terminal.setProperty (Id::visualMode, jam::PropertyValue { visualMode }, nullptr);
+}
+
 void EditorView::registerEvents()
 {
     events.add (Id::shellExited,

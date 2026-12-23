@@ -90,7 +90,5 @@ The key is the jam::CommandID; the value is the row key.
 | swapDown          | 0x470001b | `swapDown`          |
 | swapUp            | 0x470001c | `swapUp`            |
 | swapRight         | 0x470001d | `swapRight`         |
-| normal            | 0x470001f | `normal`            |
-| prefix            | 0x4700020 | `prefix`            |
 | open              | 0x4700021 | `open`              |
 +-------------------+-----------+---------------------+

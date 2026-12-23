@@ -7,7 +7,8 @@ your key bindings. Invalid or missing values fall back to defaults and are repor
 overlay with file:line. Reload with Cmd+R (no restart needed).
 
 Key binding format: "modifier+key" (e.g. "cmd+c", "ctrl+shift+t"). Modifiers: cmd, ctrl, alt, shift.
-Special keys: return, escape, space, tab, backspace, delete, pageup, pagedown, home, end, f1-f12.
+Special keys: return, escape, spacebar, tab, backspace, delete, "page up", "page down", home, end,
+f1-f12. Keep the double quotes of a name that has a space.
 
 Direct bindings fire immediately (e.g. "cmd+t" for a new tab). A row with a layer fires only inside
 that layer. The prefix key (`) enters the prefix layer, and the next key runs a row of that layer (`
@@ -21,7 +22,8 @@ A timeout ends the layer.
 +=====================+========+============+========+=========+==============================================+
 | quit                | string | cmd+q      |        |         | Quit application.                            |
 +---------------------+--------+------------+--------+---------+----------------------------------------------+
-| close terminal pane | string | cmd+w      |        |         | Close active pane, then tab, then window.    |
+| close terminal pane | string | cmd+w      |        |         | Close the pane's markdown view, then the     |
+|                     |        |            |        |         | pane, then the tab, then the application.    |
 +---------------------+--------+------------+--------+---------+----------------------------------------------+
 | reload              | string | cmd+r      |        |         | Reload all configuration files.              |
 +---------------------+--------+------------+--------+---------+----------------------------------------------+
@@ -76,7 +78,13 @@ A timeout ends the layer.
 | swap right          | string | L          | prefix |         | Swap the focused pane with the pane to the   |
 |                     |        |            |        |         | right.                                       |
 +---------------------+--------+------------+--------+---------+----------------------------------------------+
-| normal              | string | ]          | prefix |         | Enter normal mode in the focused pane.       |
+| normal              | string | escape     | prefix |         | Enter normal mode in the focused pane.       |
++---------------------+--------+------------+--------+---------+----------------------------------------------+
+| visual character    | string | v          | prefix |         | Enter visual mode in the focused pane.       |
++---------------------+--------+------------+--------+---------+----------------------------------------------+
+| visual line         | string | V          | prefix |         | Enter visual line mode in the focused pane.  |
++---------------------+--------+------------+--------+---------+----------------------------------------------+
+| visual block        | string | ctrl+v     | prefix |         | Enter visual block mode in the focused pane. |
 +---------------------+--------+------------+--------+---------+----------------------------------------------+
 | open                | string | o          | prefix |         | Enter open mode in the focused pane.         |
 +---------------------+--------+------------+--------+---------+----------------------------------------------+

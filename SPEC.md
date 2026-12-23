@@ -233,7 +233,7 @@ creates the Vulkan engine at init (`VulkanGraphicsEngine::getOrCreate`). Its
 - **`jam::VulkanGraphicsEngine`** owns the `jam::VulkanDevice`, the texture, geometry
   and pipeline caches, the image renderers, and one `jam::VulkanGraphics` for each
   peer.
-- **Context dispatch.** `jam::Desktop` sets `VulkanGraphicsEngine::createContextForHandle` as the primary context factory of `jam::ComponentPeer`, and the CPU engine as the fallback. On macOS, `createContextForHandle` gives the CPU context when it makes no Vulkan context. The CPU lane
+- **Context dispatch.** `jam::Desktop` sets `VulkanGraphicsEngine::createContextForHandle` as the primary context factory of `jam::ComponentPeer`, and the CPU engine as the fallback. `createContextForHandle` gives no context when it makes no Vulkan context. The CPU lane
   draws glyphs through `jam::CpuLowLevelGraphicsContext`.
 - **macOS:** MoltenVK (vendored SDK under `Poems/Vulkan/macOS/`), CAMetalLayer
   surface attached once at swapchain creation.
@@ -309,7 +309,9 @@ creates the Vulkan engine at init (`VulkanGraphicsEngine::getOrCreate`). Its
   - END to plugin. At the attach, `EditorView::childAdded` writes on the attached
     `terminal` row, in this order: the `cwd` of a new pane row, the `focus` of the pane row,
     then `width` and `height`. Later, END writes `focus` (`Session::registerEvents`), `mode`
-    from the `normal` and `open` commands (`EditorView::setMode`), an empty `markdownFile`
+    from the `normal` and `open` commands (`EditorView::setMode`), `visualMode` from the
+    `visualCharacter`, `visualLine` and `visualBlock` commands (`EditorView::setVisualMode`), an
+    empty `markdownFile`
     from the close key (`closeTerminalPane`), and the size (`EditorView::resized`).
     `Session::getTerminal` gives the `terminal` row of a pane. ARCHITECT: *"END will be the
     sole author of winsize"*.
@@ -324,7 +326,9 @@ creates the Vulkan engine at init (`VulkanGraphicsEngine::getOrCreate`). Its
   (`ENAXClientExtensions` constructor). Under END, `EVEView::addCommands` removes the `prefix`
   layer from the default keys and from the config keys
   (`jam::CommandManager::removeLayer`), so the hosted text editor holds no layer
-  binding; END's prefix layer and its `normal` and `open` commands drive the mode. ARCHITECT: *"when EVE (with
+  binding; END's prefix layer drives the mode with its `normal`, `open`, `visualCharacter`,
+  `visualLine` and `visualBlock` commands. Their default keys are the prefix keys of the text
+  editor: `escape`, `v`, `V` and `ctrl+v`. ARCHITECT: *"when EVE (with
   its TextEditor) hosted in END, it SHOULD NOT register any keyboard shortcut for any
   state-command, BUT we KEPT the state machine"*.
 - **Close.** The close key closes in this order: the plugin's markdown view, then the pane,
@@ -456,8 +460,11 @@ lifecycle either live and die with the app, or running on bg"*.
   (`cast/bimaps.md`). `ENDView::perform` dispatches through its `commands` table,
   keyed by `jam::CommandID`. Each operation goes through `invokeDirectly`, from a key, a menu,
   a gesture or a Model row. The pane focus commands are `map::MatrixCommandId`
-  (`jam/cast/gui_basics.md`), and `MatrixComponent::perform` runs them. Every command of `map::CommandId` has a table entry,
-  except `prefix`: a layer-entry row enters its layer in `invokeKey` and is never performed.
+  (`jam/cast/gui_basics.md`), and `MatrixComponent::perform` runs them. The mode commands of a pane
+  are `map::TextEditorCommandId` (`normal`, `visualCharacter`, `visualLine`, `visualBlock`), and
+  `ENDView::perform` runs them on the focused pane. Every command of `map::CommandId` has a table
+  entry. The `prefix` command is `map::TextEditorCommandId::prefix`: a layer-entry row enters its
+  layer in `invokeKey` and is never performed.
 - Workspace verbs: `newTab`, `addPane` (split by edge or append), `closeTerminal`, `closePane`
   (pane → tab → window cascade), `closeTerminalPane`, `splitVertical`/`splitHorizontal`, pane
   join/swap, pane focus (`map::MatrixCommandId`), pane resize by `paneStep`, tab next/prev.
@@ -499,6 +506,9 @@ lifecycle either live and die with the app, or running on bg"*.
   keys are jam's `map::EditorMode`.
   - `normal` and `open` tell the `mode` row of the focused plugin the matching key of
     `map::EditorMode` (`EditorView::setMode`).
+  - `visualCharacter`, `visualLine` and `visualBlock` tell the `visualMode` row of the focused
+    plugin the matching key of `map::VisualMode` (`EditorView::setVisualMode`). The text editor
+    then sets its cursor and its anchor, and enters visual mode.
   - `focus` follows the `focus` of the pane row.
   - Size is the `width` and `height` rows of the attached `terminal` row. `EditorView::resized`
     writes the pane bounds, reduced by the inset, into them. It writes them again when a new tree

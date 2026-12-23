@@ -37,7 +37,8 @@ ENDView::ENDView()
                 view->setMouseConfig();
 
                 view->addSessions();
-                view->commandManager->setKeyPresses (jam::TextEditor::getDefaultKeys(), view->config.getChildWithName (jam::Identifier::toType (Id::keys)), *view->editorMode);
+                auto keys { view->config.getChildWithName (jam::Identifier::toType (Id::keys)) };
+                view->events.get (jam::Identifier::toType (Id::keys), keys);
             }
         });
 }
@@ -83,15 +84,23 @@ jam::CommandTarget* ENDView::getNextCommandTarget()
 
 jam::Array<jam::CommandID> ENDView::getAllCommands() const
 {
-    jam::Array<jam::CommandID> commands {};
-    jam::CommandManager::addCommands (commands, *commandId);
-    return commands;
+    jam::Array<jam::CommandID> result {};
+    jam::CommandManager::addCommands (result, *commandId);
+
+    for (const auto& [command, name] : textEditorCommandId->get())
+    {
+        if (commands.contains (command))
+            result.add (command);
+    }
+
+    return result;
 }
 
 jam::CommandInfo ENDView::getCommandInfo (jam::CommandID commandID) const
 {
+    const auto name { commandId->get().contains (commandID) ? commandId->get (commandID) : textEditorCommandId->get (commandID) };
     jam::CommandInfo result { commandID };
-    jam::CommandManager::setInfo (result, jam::Strings::getView (commandId->get (commandID).toString()));
+    jam::CommandManager::setInfo (result, jam::Strings::getView (name.toString()));
     return result;
 }
 
@@ -294,18 +303,21 @@ void ENDView::registerResizeActions()
 
 void ENDView::registerModeActions()
 {
-    static const std::array<std::pair<jam::CommandID, int>, 2> paneModes {{
-        { map::CommandId::normal, map::EditorMode::normal },
-        { map::CommandId::open, map::EditorMode::open },
+    static const std::array<std::tuple<jam::CommandID, void (EditorView::*) (int), int>, 5> paneModes {{
+        { map::TextEditorCommandId::normal, &EditorView::setMode, map::EditorMode::normal },
+        { map::CommandId::open, &EditorView::setMode, map::EditorMode::open },
+        { map::TextEditorCommandId::visualCharacter, &EditorView::setVisualMode, map::VisualMode::character },
+        { map::TextEditorCommandId::visualLine, &EditorView::setVisualMode, map::VisualMode::line },
+        { map::TextEditorCommandId::visualBlock, &EditorView::setVisualMode, map::VisualMode::block },
     }};
 
-    for (const auto& [actionId, mode] : paneModes)
+    for (const auto& [actionId, setter, mode] : paneModes)
     {
         commands.add (actionId,
-                      [this, mode = mode] (const jam::CommandID&)
+                      [this, setter = setter, mode = mode] (const jam::CommandID&)
                       {
                           if (auto* tabView { getActiveTabView() }; tabView != nullptr)
-                              tabView->getFocusedPane().setMode (mode);
+                              (tabView->getFocusedPane().*setter) (mode);
                       });
     }
 }

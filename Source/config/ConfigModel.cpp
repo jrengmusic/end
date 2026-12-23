@@ -140,6 +140,14 @@ void ConfigModel::startWatcher()
 
 void ConfigModel::fileChanged (const jam::File& file, jam::FileWatcher::Event)
 {
-    if (file.hasFileExtension (Extensions::md) or file.hasFileExtension (Extensions::svg))
-        loadFromPath();
+    const auto themesDirectory { ConfigDirectory::Themes::getPath ({}) };
+    const bool isConfigFile { file.getParentDirectory() == ConfigDirectory::Config::path or file.isAChildOf (themesDirectory) };
+
+    if (isConfigFile and (file.hasFileExtension (Extensions::md) or file.hasFileExtension (Extensions::svg)))
+        triggerAsyncUpdate();
+}
+
+void ConfigModel::handleAsyncUpdate()
+{
+    loadFromPath();
 }

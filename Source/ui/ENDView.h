@@ -70,13 +70,16 @@ public:
     jam::CommandTarget* getNextCommandTarget() override;
 
     /**
-     * @brief Returns the id of every command of the `map::CommandId` map.
+     * @brief Returns the id of every command that a key of the config can invoke on the view.
+     *
+     * The ids are the commands of the `map::CommandId` map, and the jam::TextEditor commands that `commands` holds. jam owns the ids of the
+     * mode commands, so a key row has the same name in END and in a plugin that uses the editor.
      * @return The command ids.
      */
     jam::Array<jam::CommandID> getAllCommands() const override;
 
     /**
-     * @brief Describes a command by the name of its `map::CommandId` entry.
+     * @brief Describes a command by the name of its `map::CommandId` entry, or of its `map::TextEditorCommandId` entry when the first map has none.
      *
      * jam::CommandManager::setInfo() writes the name into the info.
      *
@@ -101,6 +104,8 @@ public:
 private:
     /** @brief Holds a `map::CommandId` instance, constructed in place. */
     jam::SharedInstance<map::CommandId> commandId { std::in_place };
+    /** @brief Holds a `map::TextEditorCommandId` instance, which gives the ids and the names of the mode commands. */
+    jam::SharedInstance<map::TextEditorCommandId> textEditorCommandId { std::in_place };
     /** @brief Command manager of the view. It holds the key presses and the key sheet from the keys config. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
 
@@ -173,9 +178,11 @@ private:
     void registerResizeActions();
 
     /**
-     * @brief Registers normal and open. Each sets the editor mode of the focused pane of the active tab.
+     * @brief Registers normal, open, visualCharacter, visualLine and visualBlock. Each acts on the focused pane of the active tab.
      *
-     * Each command passes its map::EditorMode value to EditorView::setMode().
+     * END owns the prefix layer, and a hosted plugin removes that layer from its own keys. Thus END needs a command for each mode key of the layer.
+     * normal and open pass a map::EditorMode value to EditorView::setMode(). The visual commands pass a map::VisualMode value to
+     * EditorView::setVisualMode(), because the shape alone starts the selection in the plugin.
      */
     void registerModeActions();
 

@@ -56,6 +56,7 @@ class ConfigModel
     : public jam::Properties
     , public jam::Instance<ConfigModel>
     , public jam::FileWatcher::Listener
+    , private jam::AsyncUpdater
 {
 public:
     /** @brief Callbacks for config changes, keyed by property, tree type, or parent tree type. Each callback receives the changed tree. */
@@ -156,9 +157,11 @@ private:
     void startWatcher();
 
     /**
-        @brief Reloads the config when a file with the @c Extensions::md or @c Extensions::svg extension changes.
+        @brief Queues a reload of the config when one of END's own config files changes.
 
-        Any event type calls @c loadFromPath(). Files with other extensions are ignored.
+        END's own files are the @c Extensions::md and @c Extensions::svg files directly in @c ConfigDirectory::Config::path,
+        and those under @c ConfigDirectory::Themes::getPath. A hosted plugin keeps its files in a folder of its own in the same directory
+        and reloads them itself. Thus a change there does not reload END and does not show END's message.
 
         @param file   The file that changed.
         @param event  The change event type. Not read: every event type reloads.
@@ -166,8 +169,14 @@ private:
     void fileChanged (const jam::File& file, jam::FileWatcher::Event event) override;
 
     /**
-        @brief Watches @c ConfigDirectory::Config::path. fileChanged() reloads the config for
-               @c Extensions::md and @c Extensions::svg files.
+        @brief Reloads the config with loadFromPath().
+
+        The watcher calls fileChanged() one time for each file. The async update joins the calls of one batch into one reload.
+    */
+    void handleAsyncUpdate() override;
+
+    /**
+        @brief Watches @c ConfigDirectory::Config::path. fileChanged() selects the files that reload the config.
     */
     jam::FileWatcher watcher;
 

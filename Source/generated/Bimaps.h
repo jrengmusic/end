@@ -146,8 +146,6 @@ struct CommandId : public jam::Bimap<int, jam::Identifier>
             { swapDown,          jam::Identifier { "swapDown" } },
             { swapUp,            jam::Identifier { "swapUp" } },
             { swapRight,         jam::Identifier { "swapRight" } },
-            { normal,            jam::Identifier { "normal" } },
-            { prefix,            jam::Identifier { "prefix" } },
             { open,              jam::Identifier { "open" } },
     } } {}
 
@@ -176,8 +174,6 @@ struct CommandId : public jam::Bimap<int, jam::Identifier>
         swapDown          = 0x470001b,
         swapUp            = 0x470001c,
         swapRight         = 0x470001d,
-        normal            = 0x470001f,
-        prefix            = 0x4700020,
         open              = 0x4700021,
     };
 

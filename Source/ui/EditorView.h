@@ -104,6 +104,15 @@ public:
      */
     void setMode (int mode);
 
+    /**
+     * @brief Writes the visual shape to the Id::visualMode property of the terminal row of the attached plugin, when that row exists.
+     *
+     * The pane writes no mode and no cursor. The editor of the plugin places the cursor and enters visual mode when the shape changes,
+     * so a key of END and a key of the plugin give the same selection.
+     * @param visualMode  Visual shape, one value of map::VisualMode.
+     */
+    void setVisualMode (int visualMode);
+
 private:
     /**
      * @brief Drop target that covers a pane and accepts one plugin file.
