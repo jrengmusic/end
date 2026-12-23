@@ -3,12 +3,12 @@
 Session::Session (const jam::Properties& row,
                   ENDModel& newModel,
                   jam::Properties newSessionsState,
-                  juce::AudioProcessorGraph& newGraph,
-                  juce::AudioProcessorGraph::NodeID newAudioInputId,
-                  juce::AudioProcessorGraph::NodeID newAudioOutputId,
-                  juce::AudioProcessorGraph::NodeID newMidiInputId,
-                  juce::AudioPluginFormatManager& newFormatManager,
-                  juce::KnownPluginList& newKnownPluginList)
+                  jam::AudioProcessorGraph& newGraph,
+                  jam::AudioProcessorGraph::NodeID newAudioInputId,
+                  jam::AudioProcessorGraph::NodeID newAudioOutputId,
+                  jam::AudioProcessorGraph::NodeID newMidiInputId,
+                  jam::AudioPluginFormatManager& newFormatManager,
+                  jam::KnownPluginList& newKnownPluginList)
     : properties (row),
       sessionsState (newSessionsState),
       model (newModel),
@@ -29,9 +29,9 @@ Session::~Session()
     sessionsState.removeListener (this);
 }
 
-juce::AudioPluginInstance& Session::getPlugin (jam::UUID uuid)
+jam::AudioPluginInstance& Session::getPlugin (jam::UUID uuid)
 {
-    return static_cast<juce::AudioPluginInstance&> (*graph.getNodeForId (plugins.at (uuid))->getProcessor());
+    return static_cast<jam::AudioPluginInstance&> (*graph.getNodeForId (plugins.at (uuid))->getProcessor());
 }
 
 bool Session::contains (jam::UUID uuid) const
@@ -49,21 +49,14 @@ jam::Properties Session::getTerminal (const jam::Properties& paneRow)
     return paneRow.getChildWithName (jam::Identifier::toType (Id::plugin)).getChild (0).getChildWithName (jam::Identifier::toType (Id::terminal));
 }
 
-juce::AudioPluginFormat* Session::getPluginFormat (const juce::AudioPluginFormatManager& formatManager, const juce::File& file)
+jam::AudioPluginFormat* Session::getPluginFormat (const jam::File& file) const
 {
-    const auto formats (formatManager.getFormats());
-    const auto pluginFormat { std::find_if (formats.begin(), formats.end(), [&file] (juce::AudioPluginFormat* format)
+    for (const auto& format : formatManager.getFormats())
     {
-        return format->fileMightContainThisPluginType (file.getFullPathName());
-    }) };
+        if (format->fileMightContainThisPluginType (file.getFullPathName())) return format.get();
+    }
 
-    if (pluginFormat != formats.end()) return *pluginFormat;
     return nullptr;
-}
-
-juce::AudioPluginFormat* Session::getPluginFormat (const juce::File& file) const
-{
-    return getPluginFormat (formatManager, file);
 }
 
 void Session::registerEvents()
@@ -111,10 +104,8 @@ void Session::registerEvents()
 
 void Session::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
-    const jam::Identifier propertyId { property };
-
-    if (events.contains (propertyId))
-        events.get (propertyId, tree);
+    if (events.contains (property))
+        events.get (property, tree);
 }
 
 void Session::loadPlugin (const jam::Properties& paneRow)
@@ -122,29 +113,30 @@ void Session::loadPlugin (const jam::Properties& paneRow)
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::sessionPlugin };
 #endif
-    const juce::File file { jam::PropertyConvert::toString (paneRow.getProperty (Id::plugin)).toJuceString() };
+    const jam::File file { jam::Strings::getView (jam::PropertyConvert::toString (paneRow.getProperty (Id::plugin))) };
     auto* format { getPluginFormat (file) };
 
     if (format != nullptr)
     {
-        juce::OwnedArray<juce::PluginDescription> typesFound;
-        knownPluginList.scanAndAddFile (file.getFullPathName(), true, typesFound, *format);
+        const auto& path { file.getFullPathName() };
+        const auto known { knownPluginList.getTypeForFile (path) };
+        knownPluginList.scanAndAddFile (path, known.has_value() and not format->pluginNeedsRescanning (*known), *format);
 
-        if (not typesFound.isEmpty())
+        if (const auto description { knownPluginList.getTypeForFile (path) })
         {
-            formatManager.createPluginInstanceAsync (*typesFound.getFirst(), graph.getSampleRate(), graph.getBlockSize(),
-                                                     [this, paneRow, file] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
+            formatManager.createPluginInstanceAsync (*description, graph.getSampleRate(), graph.getBlockSize(),
+                                                     [this, paneRow, file] (jam::AudioPluginFormat::InstanceResult result)
             {
-                if (instance == nullptr)
-                    model.setMessage (jam::String { file.getFullPathName() } + Id::diagnosticSeparator + jam::Strings::getView (error));
+                if (result.instance == nullptr)
+                    model.setMessage (file.getFullPathName() + Id::diagnosticSeparator + result.errorMessage);
                 else if (const jam::UUID uuid { jam::PropertyConvert::toInt64 (paneRow.getProperty (Id::uuid)) }; paneRow.isAChildOf (properties)
-                         and juce::File { jam::PropertyConvert::toString (paneRow.getProperty (Id::plugin)).toJuceString() } == file and not plugins.contains (uuid))
-                    addPlugin (paneRow, std::move (instance));
+                         and jam::File { jam::Strings::getView (jam::PropertyConvert::toString (paneRow.getProperty (Id::plugin))) } == file and not plugins.contains (uuid))
+                    addPlugin (paneRow, std::move (result.instance));
             });
         }
         else
         {
-            model.setMessage (jam::Strings::getView (file.getFullPathName()));
+            model.setMessage (path);
         }
     }
 }
@@ -160,13 +152,12 @@ void Session::loadPlugins (const jam::Properties& row)
     }
 }
 
-void Session::addPlugin (jam::Properties paneRow, std::unique_ptr<juce::AudioPluginInstance> instance)
+void Session::addPlugin (jam::Properties paneRow, std::unique_ptr<jam::AudioPluginInstance> instance)
 {
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::graphNode };
 #endif
     const jam::UUID uuid { jam::PropertyConvert::toInt64 (paneRow.getProperty (Id::uuid)) };
-    instance->enableAllBuses();
 
     if (paneRow.hasProperty (Id::state))
     {
@@ -189,24 +180,20 @@ void Session::addPlugin (jam::Properties paneRow, std::unique_ptr<juce::AudioPlu
 
     auto& processor { getPlugin (uuid) };
 
-    juce::MemoryBlock block;
+    const auto block (processor.getStateInformation());
+    const auto chunk { jam::Properties::readFromData (block.getData(), block.getSize()) };
 
-    if (auto* client { processor.getVSTClient() }; client != nullptr and client->getChunkData (block, false))
+    if (chunk.isValid() and chunk.hasProperty (Id::uuid))
     {
-        const auto chunk { jam::Properties::readFromData (block.getData(), block.getSize()) };
-
-        if (chunk.hasProperty (Id::uuid))
-        {
-            jam::Properties held { chunk.getType() };
-            held.setProperty (Id::uuid, chunk.getProperty (Id::uuid), nullptr);
-            paneRow.getOrCreateChildWithName (jam::Identifier::toType (Id::plugin), nullptr).appendChild (held, nullptr);
-        }
+        jam::Properties held { chunk.getType() };
+        held.setProperty (Id::uuid, chunk.getProperty (Id::uuid), nullptr);
+        paneRow.getOrCreateChildWithName (jam::Identifier::toType (Id::plugin), nullptr).appendChild (held, nullptr);
     }
 
     paneRow.setProperty (Id::name, jam::PropertyValue { jam::String { processor.getName() } }, nullptr);
 }
 
-void Session::addConnections (juce::AudioProcessorGraph::NodeID pluginId)
+void Session::addConnections (jam::AudioProcessorGraph::NodeID pluginId)
 {
     auto* processor { graph.getNodeForId (pluginId)->getProcessor() };
     const auto inputChannels { jam::Utilities::findMinimum (processor->getTotalNumInputChannels(),
@@ -221,8 +208,8 @@ void Session::addConnections (juce::AudioProcessorGraph::NodeID pluginId)
         graph.addConnection ({ { pluginId, channel }, { audioOutputId, channel } });
 
     if (processor->acceptsMidi())
-        graph.addConnection ({ { midiInputId, juce::AudioProcessorGraph::midiChannelIndex },
-                               { pluginId, juce::AudioProcessorGraph::midiChannelIndex } });
+        graph.addConnection ({ { midiInputId, jam::AudioProcessorGraph::midiChannelIndex },
+                               { pluginId, jam::AudioProcessorGraph::midiChannelIndex } });
 }
 
 void Session::removePlugin (jam::UUID uuid)
@@ -243,10 +230,9 @@ void Session::setPluginStates (jam::Properties sessions) const
 
         if (paneRow.isValid())
         {
-            juce::MemoryBlock block;
-            graph.getNodeForId (nodeId)->getProcessor()->getStateInformation (block);
-
-            paneRow.setProperty (Id::state, jam::PropertyValue { std::make_shared<const jam::MemoryBlock> (block.getData(), block.getSize()) }, nullptr);
+            paneRow.setProperty (Id::state,
+                                 jam::PropertyValue { std::make_shared<const jam::MemoryBlock> (graph.getNodeForId (nodeId)->getProcessor()->getStateInformation()) },
+                                 nullptr);
             paneRow.removeChild (paneRow.getChildWithName (jam::Identifier::toType (Id::plugin)), nullptr);
             paneRow.removeProperty (Id::name, nullptr);
         }

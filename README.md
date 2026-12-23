@@ -85,7 +85,7 @@ If that is not enough:
 - Latest macOS has access to NSGlassEffectView with Regular and Clear
 - Windows 11 can choose between Acrylic and Mica
 
-The ricing on the cake. Most terminals with custom shader support stop at a single pass. END has two layers — a multi-pass background with ABCD buffers and opacity control, and a single-pass post-processing overlay on top of everything. Both respond to mouse input. It is a minified Shadertoy running inside your terminal.
+The ricing on the cake. Most terminals with custom shader support stop at a single pass. END has two layers — a multi-pass background with ABCD buffers and opacity control, and a multi-pass post-processing overlay on top of everything. The background responds to mouse input. It is a minified Shadertoy running inside your terminal.
 
 Everything is hot-reloaded. Changes take effect the moment you save any config file.
 
@@ -99,7 +99,7 @@ Headers, tokenized code blocks, bullet lists, tables, and Mermaid diagrams — a
 
 ## How
 
-**Requirements:** C++17 compiler, CMake, JUCE 8, Ninja, jam, cast
+**Requirements:** C++17 compiler, CMake, Ninja, jam, cast
 
 ```bash
 cast cast/spell.md   # generate CMakeLists.txt and Source/generated/*

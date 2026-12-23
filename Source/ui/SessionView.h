@@ -4,7 +4,7 @@
  *        displayed name in sync with its state.
  */
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "ui/TabView.h"
 #include "style/ENDStyle.h"
 #include "generated/Generated.h"
@@ -39,18 +39,18 @@ public:
      */
     void add (jam::UUID uuid);
 
-    /** @brief Resolves a child tab by identity.
+    /** @brief Returns the focused tab.
+     *  @return The focused TabView, or nullptr when no mounted tab is focused.
+     */
+    TabView* getActiveTabView() noexcept;
+
+private:
+    /** @brief Returns a child tab by identity.
      *  @param uuid Identity of the tab.
      *  @return The matching TabView.
      */
     TabView& get (jam::UUID uuid);
 
-    /** @brief Resolves the focused tab, when the focused child is a tab.
-     *  @return The focused TabView, or nullptr when no child is focused.
-     */
-    TabView* getActiveTabView() noexcept;
-
-private:
     /** @brief Command manager of the session view. childRemoved() invokes the quit command through it when the last tab leaves the session. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
 
@@ -62,39 +62,57 @@ private:
      * On a terminal row, Id::title, Id::foregroundProcess, or Id::cwd reapplies the tab name.
      * A tab owns the tree when the tree is its row or a descendant row.
      *
-     * @param tree      The ValueTree whose property changed.
+     * @param tree      The tree whose property changed.
      * @param property  The identifier of the changed property.
      */
     void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
+    /**
+     * @brief Mounts a tab for a new tab row, and names the tab again when a plugin tree attaches to one of its panes.
+     *
+     * @param parentTree  Tree that received the child.
+     * @param child       Tree that was added.
+     */
     void childAdded (jam::Properties& parentTree, jam::Properties& child) override;
 
+    /**
+     * @brief Removes the tab of a tab row that leaves the session row.
+     *
+     * @param parentTree  Tree that lost the child.
+     * @param child       Tree that was removed.
+     */
     void childRemoved (jam::Properties& parentTree, jam::Properties& child, int) override;
 
+    /**
+     * @brief Invokes the quit command when the last tab leaves the session.
+     *
+     * @param uuid  Identity of the removed tab.
+     * @param row   Row of the removed tab.
+     */
     void childRemoved (jam::UUID uuid, const jam::Properties& row) override;
 
     /** @brief Reapplies tab bar depth and position from the current theme. */
     void styleSheetChanged() override;
 
     /**
-     * @brief Resolves a tab's displayed name.
+     * @brief Returns the name that a tab displays.
      *
      * A non-empty Id::name rename on tabState wins first.
      * Otherwise the call looks up sourcePane by Id::focusedPane, then inspects Session::getTerminal (sourcePane).
      * From a valid terminal row, it checks Id::title, then Id::foregroundProcess.
-     * Next it takes the local directory name from Id::cwd when juce::URL is a local file.
+     * Next it takes the local directory name from Id::cwd when jam::URL is a local file.
      * If the terminal gives no non-empty name, it falls back to Id::name on sourcePane.
      * It returns an empty string when sourcePane is invalid.
      *
-     * @param tabState  The tab's own ValueTree row.
-     * @return The resolved name, or an empty string when no source holds a value.
+     * @param tabState  Row of the tab.
+     * @return The name, or an empty string when no source holds a value.
      */
     jam::String getTabName (const jam::Properties& tabState) const;
 
     /**
      * @brief Writes the name from getTabName() to the tab bar and to the tab label.
      *
-     * The call does nothing while the label editor is open, because juce::Label::setText() closes the editor and discards its text.
+     * The call does nothing while the label editor is open, because jam::Label::setText() closes the editor and discards its text.
      * The call does nothing when the tab bar has no button for the tab.
      * The label receives the text without a notification, so the write does not return to Id::name.
      *
@@ -114,5 +132,5 @@ private:
     void addTabView (const jam::Properties& tabRow);
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionView)
+    JAM_DECLARE_NON_COPYABLE (SessionView)
 };

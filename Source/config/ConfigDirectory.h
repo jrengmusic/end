@@ -1,35 +1,39 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "generated/Generated.h"
 
 /**
-    @brief Abstract base for per-directory config lifecycle — loadFromPath.
+    @brief Abstract base of the config sub-models that load one directory of the config tree.
 
-    ConfigDirectory is the ValueTree-adopting base for config sub-models. Each
-    subclass adopts its tree through this constructor. ConfigTheme adopts the
-    THEMES-rooted tree that getDefaultThemes() builds. ConfigShader adopts an empty
+    ConfigDirectory is a jam::Properties. Each subclass gives its tree to the constructor.
+    ConfigTheme gives the THEMES-rooted tree that getDefaultThemes() builds. ConfigShader gives an empty
     tree of its own type and fills it in loadFromPath(). The owner (@c ConfigModel)
-    composes the resulting subtrees after member construction.
+    composes the trees after member construction.
 
-    The contract methods are @c loadFromPath(), which is pure virtual, and @c saveToPath(),
-    which defaults to a no-op. Subclasses implement disk-overlay behaviour in @c loadFromPath().
+    @c loadFromPath() is the one contract method, and it is pure virtual. Subclasses overlay the disk files there.
 
-    @c ConfigModel derives from @c jam::File::Watcher::Listener and owns the watcher.
+    @c ConfigModel derives from @c jam::FileWatcher::Listener and owns the watcher.
     ConfigDirectory declares no watcher.
 
     @par Names
     The nested structs name the on-disk categories of END's config tree. @c Config covers the root
     directory, named by @c Config::configDirectoryName under the user home directory. @c Themes and
-    @c Shaders resolve child directories under it. @c Flex gives the FLEX SVG filenames of the
+    @c Shaders give child directories under it. @c Flex gives the FLEX SVG filenames of the
     @c flex/ directory of each theme. Each bimap key of a registry becomes a filename through
-    @c jam::Format::toFileName.
+    @c jam::String::toFileName.
 
-    @see jam::Model
+    @see jam::Properties
     @see ConfigModel
 */
 class ConfigDirectory : public jam::Properties
 {
 public:
+    /** @brief Inline capacity of the callbacks that addFileTables() and addDefaultTables() take. */
+    static constexpr size_t callbackCapacity { jam::Function::pointerCapacity * 4 };
+
+    /** @brief Takes the tree of the sub-model.
+     *  @param initialState  Root tree that this object becomes.
+     */
     explicit ConfigDirectory (jam::Properties initialState);
     /** @brief Defaulted — lifetime is bound to the owning @c ConfigModel. */
     virtual ~ConfigDirectory() = default;
@@ -40,22 +44,22 @@ public:
     {
         /** @brief Filename for the root markdown file named by @p key.
          *  @param key  @c map::FileConfig bimap key.
-         *  @return     @p key's stem, extensioned via @c jam::Format::toFileName
+         *  @return     @p key's stem, extensioned via @c jam::String::toFileName
          *              with @c Extensions::md.
          */
         static jam::String getName (int key) noexcept;
 
-        /** @brief Resolves @p child relative to @c Config::path.
+        /** @brief Returns the file of @p child under @c Config::path.
          *  @param child  Child file or directory name.
          *  @return       @c path with @p child appended.
          */
-        static juce::File getPath (std::string_view child) noexcept;
+        static jam::File getPath (std::string_view child) noexcept;
 
         /** @brief Config directory name, relative to the user home directory. */
-        static inline const char* const configDirectoryName { JUCE_STRINGIFY (CAST_CONFIG_DIRECTORY) };
+        static constexpr std::string_view configDirectoryName { JAM_STRINGIFY (CAST_CONFIG_DIRECTORY) };
 
-        /** @brief The resolved root config directory: user home directory + @c configDirectoryName. */
-        static const juce::File path;
+        /** @brief The root config directory: user home directory + @c configDirectoryName. */
+        static const jam::File path;
     };
 
     /** @brief The @c themes/ subdirectory and its per-theme markdown files. */
@@ -63,24 +67,24 @@ public:
     {
         /** @brief Filename for the theme markdown file named by @p key.
          *  @param key  @c map::FileThemes bimap key.
-         *  @return     @p key's stem, extensioned via @c jam::Format::toFileName
+         *  @return     @p key's stem, extensioned via @c jam::String::toFileName
          *              with @c Extensions::md.
          */
         static jam::String getName (int key) noexcept;
 
-        /** @brief Resolves @p themeName's directory under @c themes/.
+        /** @brief Returns the directory of @p themeName under @c themes/.
          *  @param themeName  Theme directory name.
          *  @return           @c themes/@p themeName under @c Config::path.
          */
-        static juce::File getPath (std::string_view themeName) noexcept;
+        static jam::File getPath (std::string_view themeName) noexcept;
     };
 
-    /** @brief FLEX SVG asset filenames, seeded per theme under @c themes/\<name\>/flex/. */
+    /** @brief FLEX SVG asset filenames, written per theme under @c themes/\<name\>/flex/. */
     struct Flex
     {
         /** @brief Filename for the FLEX SVG asset named by @p key.
          *  @param key  @c map::FileFlex bimap key.
-         *  @return     @p key's stem, extensioned via @c jam::Format::toFileName
+         *  @return     @p key's stem, extensioned via @c jam::String::toFileName
          *              with @c Extensions::svg.
          */
         static jam::String getName (int key) noexcept;
@@ -89,11 +93,11 @@ public:
     /** @brief The @c shaders/ subdirectory holding per-project shader trees. */
     struct Shaders
     {
-        /** @brief Resolves @p shadersName's directory under @c shaders/.
+        /** @brief Returns the directory of @p shadersName under @c shaders/.
          *  @param shadersName  Shader project directory name.
          *  @return             @c shaders/@p shadersName under @c Config::path.
          */
-        static juce::File getPath (std::string_view shadersName) noexcept;
+        static jam::File getPath (std::string_view shadersName) noexcept;
     };
 
     /** @brief Appends the children of the tree of each valid file of @p files to @p target.
@@ -113,39 +117,36 @@ public:
      *  @param getDefaultDocument  Returns the default config document of a filename.
      *  @param getDefaultText      Returns the default text of a filename, written to its file when the file's version is older.
      *  @param getTree             Builds the tree of a parsed config document. Its children are appended to @p target.
-     *  @return                    The validation messages of the rejected files, each followed by a newline.
+     *  @return                    The validation messages, one entry for each rejected file.
      *                             Empty when every file passes.
      */
-    static jam::String addFileTables (jam::Properties target,
-                                      const jam::Bimap<int>& files,
-                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (int)>& getName,
-                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, juce::File (std::string_view)>& getFile,
-                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
-                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (std::string_view)>& getDefaultText,
-                                      const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::Properties (const jam::ConfigDocument&)>& getTree);
+    static jam::Strings addFileTables (jam::Properties target,
+                                       const jam::Bimap<int>& files,
+                                       const jam::FixedSizeFunction<callbackCapacity, jam::String (int)>& getName,
+                                       const jam::FixedSizeFunction<callbackCapacity, jam::File (std::string_view)>& getFile,
+                                       const jam::FixedSizeFunction<callbackCapacity, const jam::ConfigDocument& (std::string_view)>& getDefaultDocument,
+                                       const jam::FixedSizeFunction<callbackCapacity, jam::String (std::string_view)>& getDefaultText,
+                                       const jam::FixedSizeFunction<callbackCapacity, jam::Properties (const jam::ConfigDocument&)>& getTree);
 
+    /**
+     * @brief Appends the tables of the default tree of each file to the target tree.
+     * @param target Tree that receives the children.
+     * @param files Registry of bimap keys to file stems.
+     * @param getName Returns the extensioned filename of a key.
+     * @param getDefaultTree Returns the default tree of a filename.
+     */
     static void addDefaultTables (jam::Properties target,
                                   const jam::Bimap<int>& files,
-                                  const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::String (int)>& getName,
-                                  const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, jam::Properties (std::string_view)>& getDefaultTree);
+                                  const jam::FixedSizeFunction<callbackCapacity, jam::String (int)>& getName,
+                                  const jam::FixedSizeFunction<callbackCapacity, jam::Properties (std::string_view)>& getDefaultTree);
 
     //==========================================================================
-    /** @brief Read from disk and overlay into @c state.
+    /** @brief Reads the files of the sub-model from disk and overlays them on this tree.
      *  @param path  Active config value (e.g. theme name, shader project name)
      *               passed by the owning ConfigModel.
      *  @return      Accumulated parse/IO error text; empty when successful.
      */
-    virtual jam::String loadFromPath (const jam::PropertyValue& path) = 0;
-
-    /** @brief Writes the default flex assets of the directory to disk, in a subclass that overrides it.
-     *
-     *  The base implementation writes nothing. ConfigTheme overrides it.
-     *  The override creates the theme directory and its flex/ subdirectory when they are absent, and writes each flex SVG
-     *  default only when its file is absent. It writes no markdown file.
-     *
-     *  @param path  Active config value passed by the owning ConfigModel.
-     */
-    virtual void saveToPath (const jam::PropertyValue& path);
+    virtual jam::Strings loadFromPath (const jam::PropertyValue& path) = 0;
 
 private:
     //==========================================================================

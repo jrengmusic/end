@@ -2,36 +2,36 @@
 
 **Purpose:** Single source of truth for architectural contracts, patterns, and invariants.
 
-**Status:** ACTIVE — MVP pattern formalized. Vulkan dual-engine rendering complete (never-null context factory, GPU + CPU fallback). END is an audio plugin host: `Nexus` owns `Session` instances, each hosting `juce::AudioPluginInstance`s created through the registered format that accepts the plugin file (`Session.cpp:41-51`); `EditorView` panes host each plugin's own `AudioProcessorEditor` (see "Session Layer — Landed Contract"). The terminal-emulator pipeline (CellFifo, `terminal::Processor`, `jam::CodeView`) has moved out of this repository, into the EVE plugin. END still links the `jam_terminal` module (`project-info.md:312`).
+**Status:** ACTIVE — MVP pattern formalized. Vulkan dual-engine rendering complete (never-null context factory, GPU + CPU fallback). END is an audio plugin host: `Nexus` owns `Session` instances, each hosting `jam::AudioPluginInstance`s created through the registered format that accepts the plugin file (`Session::getPluginFormat`); `EditorView` panes host each plugin's own `jam::AudioProcessorEditor` (see "Session Layer — Landed Contract"). The terminal-emulator pipeline (CellFifo, `terminal::Processor`, `jam::CodeView`) has moved out of this repository, into the EVE plugin. END still links the `jam_terminal` module (`project-info.md`, `## jam modules`). END links JAM modules only.
 
-**Last Updated:** 2026-11-02
+**Last Updated:** 2026-12-23
 
 ---
 
 ## Identity
 
-END is a **JUCE GUI application** and an audio plugin host, end to end (VST2, VST3, AU and CLAP, `Nexus::addFormats`), GPU-rendered through `jam::VulkanGraphicsEngine`. Its default plugin is EVE, under the ENAX contract (see "ENAX" below). See SPEC.md Section 0 for priority order and rationale.
+END is a **JAM GUI application** (`ENDApplication`, a `jam::Application`) and an audio plugin host, end to end (VST2, VST3, AU and CLAP, `Nexus::addFormats`), GPU-rendered through `jam::VulkanGraphicsEngine`. Its default plugin is EVE, under the ENAX contract (see "ENAX" below). See SPEC.md Section 0 for priority order and rationale.
 
 ---
 
 ## Shared Resources — Globally-Owned Instances
 
-Two JAM engines own the shared rendering resources. Each is a `jam::Instance<T>` and a `juce::DeletedAtShutdown`, so it lives until JUCE's shutdown deletion (`jam_CpuGraphicsEngine.h:31-32`, `jam_VulkanGraphicsEngine.h:69-73`). No `ENDApplication` member holds an engine.
+Two JAM engines own the shared rendering resources. Each is a `jam::Instance<T>`. A function-local static `std::unique_ptr` in its `getOrCreate` holds it until the process ends. No `ENDApplication` member holds an engine.
 
-| Engine | Members (declaration order) | Created by |
-|--------|-----------------------------|------------|
-| `jam::CpuGraphicsEngine` | `typeface`, `glyphAtlas`, `imageLoader`, `imageOperations` (`jam_CpuGraphicsEngine.h:150-166`) | `CpuGraphicsEngine::getOrCreate()`, called first by `VulkanGraphicsEngine::getOrCreate` (`jam_VulkanGraphicsEngine.h:147-149`) |
-| `jam::VulkanGraphicsEngine` | `device`, `textureCache`, `geometryCache`, `pipelineCache`, `imageRenderer`, `blurRenderer`, `contexts` (one `VulkanGraphics` per peer), the post-process shader (`jam_VulkanGraphicsEngine.h:460-542`) | `ENDApplication::initialiseVulkan` → `VulkanGraphicsEngine::getOrCreate (maxImageExtent, …)` (`Main.cpp:373-395`, `:388`) |
+| Engine | Members | Created by |
+|--------|---------|------------|
+| `jam::CpuGraphicsEngine` | the typeface table, the glyph atlas, the image loader, the CPU image operations | `CpuGraphicsEngine::getOrCreate()`, called first by `VulkanGraphicsEngine::getOrCreate` |
+| `jam::VulkanGraphicsEngine` | the device, the texture, geometry and pipeline caches, the image and blur renderers, one `VulkanGraphics` per peer, the post-process shader | `ENDApplication::initialiseVulkan` → `VulkanGraphicsEngine::getOrCreate (maxImageExtent, …)` |
 
-**Application member order** (`Main.h:43-75`):
+**Application member order** (`Main.h`):
 ```
 generated → shaderFormat → documents → model → config → style
     ↓
 settings → serverLock → nexus → launchConnection
     ↓
-window (jam::Window holding ENDView; created in getOrCreateWindow(), Main.cpp:326-364)
+window (jam::Window holding ENDView; created in getOrCreateWindow())
 ```
-`host` creates the engines (`initialiseVulkan`), then `Nexus`, then the window (`Main.cpp:260-297`). `style.initialiseStyle()` runs after the engines exist (`Main.cpp:394`).
+`ENDApplication::host` creates the engines (`initialiseVulkan`), then `Nexus`, then the window. `initialiseVulkan` builds the `style` member after the engines exist, and the `ENDStyle` object is complete at its construction.
 
 ---
 
@@ -50,18 +50,19 @@ window (jam::Window holding ENDView; created in getOrCreateWindow(), Main.cpp:32
     |
     v
  Session Host (Nexus)
-    — gui-less. Owns ENDModel (the app SSOT), every end::Session keyed by
-      uuid, the juce::AudioPluginFormatManager (JUCE default formats +
-      jam::ClapPluginFormat), the one juce::AudioProcessorGraph and its
-      player and device (Nexus.h:235-237), and the ENAX extensions
-      (Nexus.h:220). Each
+    — gui-less. Refers to the ENDModel that ENDApplication owns. Owns
+      every end::Session keyed by uuid, the jam::AudioPluginFormatManager
+      (jam::ClapPluginFormat, jam::VSTPluginFormat, jam::VST3PluginFormat
+      and, on macOS, jam::AudioUnitPluginFormat), the one
+      jam::AudioProcessorGraph and its player and device, and the ENAX
+      extensions (Nexus.h). Each
       hosted plugin owns its own clock.
     |
     v
  Session (end::Session)
-    — gui-less, a juce::ValueTree::Listener on the sessions row, the parent
+    — gui-less, a jam::Properties::Listener on the sessions row, the parent
       of its own row. A change of a PANE row's Id::plugin runs loadPlugin
-      (paneRow), which creates the plugin asynchronously; the creation
+      (paneRow), which creates the plugin; the creation
       callback runs addPlugin (paneRow, instance), which adds the node to
       Nexus's graph, keyed by uuid (Session::registerEvents,
       Session::loadPlugin, Session::addPlugin); removePlugin (uuid) removes
@@ -70,8 +71,8 @@ window (jam::Window holding ENDView; created in getOrCreateWindow(), Main.cpp:32
     v
  Pane / EditorView (jam::PaneComponent)
     — message thread. When its row receives Id::name, it resolves the owning
-      Session via Nexus::getSession() and calls createEditorAndMakeActive(),
-      parenting the returned juce::AudioProcessorEditor as its sole child
+      Session via Nexus::getSession() and calls createEditor(),
+      parenting the returned jam::AudioProcessorEditor as its sole child
       (EditorView::registerEvents, EditorView::createProcessorEditor). The
       pane exists before its plugin loads; the
       editor follows.
@@ -87,8 +88,7 @@ window (jam::Window holding ENDView; created in getOrCreateWindow(), Main.cpp:32
 
 ### Swapchain / Scene-Target Resize (jam::vulkan)
 
-- Handled per paint inside `VulkanGraphicsEngine::createContextForHandle()`
-  (`jam_VulkanGraphicsEngine.cpp:330-425`): when the peer's physical
+- Handled per paint inside `VulkanGraphicsEngine::createContextForHandle()`: when the peer's physical
   extent no longer matches the swapchain extent, `Graphics::resize()` recreates
   the swapchain, stencil image, MSAA scene target (color + stencil + resolve),
   and framebuffers at the new extent.
@@ -105,9 +105,9 @@ Two independent global state trees (both `jam::Instance<T>` globally-owned insta
 
 ```
 ConfigModel (Id::config)                    ENDModel (Id::end)
-  display (theme, size, zoomStep, ...)        WINDOW (Id::size — packed jam::Size<int16_t>,
-  graphics (gpu, background, filter,                  Parameter<int>)
-    frameRate, ...)                           SESSIONS — the topology
+  display (theme, size, zoomStep, ...)        WINDOW
+  graphics (gpu, background, filter,          SESSIONS — the topology
+    frameRate, ...)
     BACKGROUND (ConfigShader tree —             (Id::focusedSession; the focused
       shader source properties)                  pane is the TAB row's focusedPane)
     POST_PROCESSING (ConfigShader tree)         SESSION (Id::uuid — SessionView adopts)
@@ -120,7 +120,7 @@ ConfigModel (Id::config)                    ENDModel (Id::end)
     code, scrollbar, tab, button, overlay,                Id::tail, Id::orientation,
     pane, status_bar, hint, menu,                         Id::proportions — jam::PaneEdge row)
     action_list, flex — flat siblings)          OVERLAY
-                                                   ID::message (ParameterText)
+                                                   Id::message (text parameter)
 ```
 \* PANE and EDGE rows live under their TAB row. A split re-parents the split
 pane's row under its new EDGE row (`MatrixComponent::split`, `setRow`), so a PANE
@@ -129,7 +129,7 @@ or another EDGE row) as child rows 0 and 1; the root space is own state's child 
 (`jam_MatrixComponent.h:10-17`).
 
 - **ConfigModel** (globally-owned instance via `jam::Instance<T>`) — config constants. Changes on reload only. Markdown files on disk (`~/.config/end/*.md`) are the SSOT, read through `jam::ConfigDocument`/`jam::ConfigValidator` — see "Config Chain" below. Config tree is derived state, rebuilt from disk on every reload (same code path as init). `BACKGROUND`/`POST_PROCESSING` are first-class `GRAPHICS` children, each a `ConfigShader` (`ConfigDirectory` subclass) holding one shader project's parsed source tree. Font rasterization values are the `rasterizer`, `gamma` and `contrast` values of the theme's `## fonts` table (`StyleSheet::setFontRasterization`).
-- **ENDModel** (globally-owned instance via `jam::Instance<T>`) — app-lifetime runtime state, owned by `Nexus`. Changes during app lifetime. State placement follows the Attachment Contract below — placement tokens exist only at the engine tier, never on views.
+- **ENDModel** (globally-owned instance via `jam::Instance<T>`) — app-lifetime runtime state, owned by `ENDApplication`. Changes during app lifetime. State placement follows the Attachment Contract below — placement tokens exist only at the engine tier, never on views.
 
 **Invariant:** No config values on ENDModel. No runtime state on ConfigModel. Consumers that need both register as listener on both trees.
 
@@ -141,13 +141,12 @@ dead). Describes the landed code:
 
 - **Owner/Owned composite (jam_gui_basics/layout).** One abstraction owns the
   container contract at every level:
-  `jam::OwnedComponent` (`juce::Component` + `jam::Model::Component
-  <OwnedComponent>` CRTP mixin) — state-bound child; holds the
-  `Id::focus` parameter of its own row. It never
+  `jam::OwnedComponent` (a `jam::Component` with its own row) — state-bound child.
+  Its row holds the `Id::focus` value. It never
   reads or writes keyboard focus.
-  `jam::OwnerComponent : OwnedComponent` (abstract) — owns UUID-keyed
-  children (`jam::HashMap<jam::UUID, std::unique_ptr<OwnedComponent>>` +
-  one `jam::Model::Attachment` per child), owns one focused-child parameter on
+  `jam::OwnerComponent : OwnedComponent` (abstract, a `jam::Properties::Listener`) — owns UUID-keyed
+  children (`jam::HashMap<jam::UUID, std::unique_ptr<OwnedComponent>>`),
+  owns one focused-child property on
   its own row (identifier supplied by the derived strategy) and tells each child
   row its focus, pure virtual `childAdded`/`childRemoved`/`layout`. An owner IS
   ownable — composite recursion, no diamond.
@@ -160,33 +159,28 @@ dead). Describes the landed code:
   collapses the parent EDGE into the sibling space; authors
   `Id::focusedPane`).
   **Matrix verbs (jam_MatrixComponent.cpp):** `getNeighbour(pane, direction)` — ascend to the bounding EDGE, accumulate normalized coordinate through perpendicular ancestors, descend the far side to the leaf whose span contains it (centre-from-proportions, zero pixel reads); `swap(a, b)` — move the two PANE rows into each other's slots, `layout()`; `join(pane, direction)` — three shapes: sibling collapse (shared parent dies), initiator-absorbs (multi-level: accumulated extent folds into proportions, intermediate edges rescaled), mirrored-perpendicular rotate; ineligible returns `UUID::none()`, zero mutation; `rotate(parent, child)` — AVL-style rotation of an EDGE and its child EDGE. `split(edge, position)` — creates new PANE + EDGE and puts the EDGE in the split pane's slot. `setRow(row, newRow)` puts a row into another row's slot under its parent, for `split`, `rotate` and `childRemoved`.
-  **Gesture state:** corner drag-to-split/join gesture state held as registered model parameters on the TAB row: `Id::edge` (ParameterText — direction or empty) + `Id::position` (Parameter<float> — normalized split position; -1 sentinel = join mode). TabView carries zero gesture members.
+  **Gesture state:** the corner drag keeps no state on the TAB row. `TabView::paintPreview` computes the edge from the mouse source at each paint, and `TabView::mouseUp` invokes the command. TabView carries zero gesture members.
   Leaf: `jam::PaneComponent : OwnedComponent`.
 - **Mirror law: the component tree is a pure function of the state tree.**
-  `SESSIONS` ↔ `ENDView` (`sessions` map + per-child Attachment), `SESSION`
+  `SESSIONS` ↔ `ENDView` (`sessions` map), `SESSION`
   ↔ `SessionView : jam::TabbedComponent` (adopts the SESSION row), `TAB` ↔
   `TabView : jam::MatrixComponent` (build-or-adopts its TAB row; sits
   directly in SessionView's children — owner-as-owned), `PANE` ↔
   `EditorView : jam::PaneComponent` (build-or-adopts its PANE row; when the
   row receives `Id::name`, it resolves the owning Session and parents that
-  plugin's own `juce::AudioProcessorEditor`, `EditorView::createProcessorEditor`).
-- **`jam::Model::Component<Derived>` (jam_Model.h) — CRTP build-or-adopt.**
-  The 3-param ctor `(parentState, type, uuid)` searches
+  plugin's own `jam::AudioProcessorEditor`, `EditorView::createProcessorEditor`).
+- **Build-or-adopt (`jam::OwnedComponent`).** The constructor
+  `(parentState, type, uuid)` searches
   `parentState`'s direct children for `type` + matching `Id::uuid`:
-  adopts when found, else creates the row, stamps `Id::uuid` (before any
-  `createAndAddParameter` — the grouping-order requirement is internal, no
-  caller hand-stamping), and appends under `parentState`. The same `uuid` is
+  adopts when found, else creates the row, stamps `Id::uuid`, and appends it under
+  `parentState`. The same `uuid` is
   the identity of the `jam::Component`. Fresh and
-  restored state ride the same path. The 1-param adopt-existing ctor
-  remains for root-level adoption (`ENDView` ↔ WINDOW, `MessageOverlay` ↔
-  OVERLAY, `SessionView` ↔ SESSION).
-- **`jam::Model::Attachment` — pure connector (JUCE attachment contract).**
-  Ctor binds an already-placed row's component (asserts the row has a
-  parent) and calls `resized()` and `repaint()`; dtor
-  disconnects only — NEVER `removeChild`. State survives every view death
-  (the stateInformation contract). Each parent owns the Attachments of its
-  children (`ENDView.attachments`; `OwnerComponent::attachments` for every
-  owner below), exactly as a PluginEditor owns SliderAttachments.
+  restored state ride the same path. The constructor
+  `(existingState)` adopts a row that exists (`SessionView` ↔ SESSION).
+- **`jam::Parameters::Attachment` — pure connector.** It connects one parameter slot of a
+  `jam::Model` to a callback on the message thread, and its destructor disconnects only. No view
+  removes its row in a destructor. State survives every view death
+  (the stateInformation contract).
 - **Row removal is an explicit verb only** — a tab with no pane leaves its session:
   `SessionView::remove (uuid)` → `state.removeChild`. No destructor removes
   state.
@@ -197,19 +191,19 @@ dead). Describes the landed code:
   `EditorView` is the only consumer of a plugin instance (`Session::getPlugin`,
   `EditorView::createProcessorEditor`). One constructor adopts a SESSION row: `createSession`
   builds a new row, and `setSessionsState` passes a restored row.
-- **Nexus = host.** Refers to the `ENDModel` that `ENDApplication` owns. Owns the `jam::ModelServer` (the IPC lane of the hosted plugins; SPEC section 1.5 and 1.8), every `Session`
+- **Nexus = host.** Refers to the `ENDModel` that `ENDApplication` owns. Owns the `jam::PropertiesServer` (the IPC lane of the hosted plugins; SPEC section 1.5 and 1.8), every `Session`
   (`createSession`/`getSession`/`getActiveSession`/`getSessionsState`/`setSessionsState`), the
-  `juce::AudioPluginFormatManager` with JUCE's default formats and
-  `jam::ClapPluginFormat` (`Nexus::addFormats`), the one
-  `juce::AudioProcessorGraph`, and the ENAX extensions. SESSION row
+  `jam::AudioPluginFormatManager` with the JAM formats (`Nexus::addFormats`), the one
+  `jam::AudioProcessorGraph`, and the ENAX extensions. SESSION row
   placement under SESSIONS happens in `createSession` — engine-side
   authorship, the host verb.
 - **Plugin lifecycle is one flow:** a write of `Id::plugin` to a PANE row →
-  `Session::valueTreePropertyChanged` removes the plugin of the row, clears the
+  `Session::propertyChanged` removes the plugin of the row, clears the
   row's `Id::name` and runs `Session::loadPlugin (paneRow)` (`Session::registerEvents`).
-  `loadPlugin` takes the format that accepts the file, gets the plugin
-  description from `knownPluginList.scanAndAddFile`, and runs
-  `createPluginInstanceAsync`. The callback runs `addPlugin (paneRow, instance)`:
+  `loadPlugin` takes the format that accepts the file, scans the file
+  (`KnownPluginList::scanAndAddFile`), gets the plugin description from
+  `KnownPluginList::getTypeForFile`, and runs
+  `createPluginInstanceAsync`, which calls the callback in the same call. The callback runs `addPlugin (paneRow, instance)`:
   a restored `state` through `setStateInformation`, the node in the graph, audio and
   MIDI connections, the held identity row, and the row's `Id::name`. The pane's
   `EditorView` hosts the plugin's editor when the row receives `Id::name`.
@@ -232,8 +226,8 @@ tab rename (`SessionView::addTabView`). `childAdded` and `addChildrenFromState` 
 `TabbedComponent::changeCallback` writes `focusedTab`, from the tab bar. `setFocusedChild` is
 protected. Focus is told downward only: on a change of its focused-child parameter or of its
 own row's `Id::focus`, the owner writes 0 to each other child row first, then 1 to the focused
-child row when its own row is focused (`OwnerComponent::valueTreePropertyChanged`).
-`TabbedComponent::valueTreePropertyChanged` lays out on `focusedTab` before that fan-out, so
+child row when its own row is focused (`OwnerComponent::propertyChanged`).
+`TabbedComponent::propertyChanged` lays out on `focusedTab` before that fan-out, so
 the new tab shows before its panes are told. ENDView tells the active session row
 (`ENDView::addSessionView`). Keyboard focus never writes the Model.
 There is no app-level copy of the focused pane: a consumer reads the active tab's
@@ -253,48 +247,37 @@ focus (`jam_PaneComponent.cpp`). ENDView and SessionView have no focus grab.
 
 ---
 
-## Parameter System — jam::Model APVTS Analog
+## Parameter System — jam::Model
 
-jam::Model is a 1:1 APVTS analog for multi-type parameters. Key contracts:
+`jam::Model` owns one `jam::Properties` tree and one table of lock-free `jam::Parameters`. Key contracts:
 
-- **createAndAddParameter\<T\>** — creates typed Parameter (int, float, int64_t, ParameterText) in AnyMap, seeds VT property, registers ParameterAdapter. Parameters live on Model forever.
-- **ParameterAdapter** (cpp-internal) — bridges Parameter↔VT. Bidirectional: atomic→VT (flush timer), VT→atomic (valueTreePropertyChanged reverse sync). Loopback-guarded, equality-gated.
-- **ParameterAttachment** (public) — per-parameter listener bridge. Takes ParameterBase& + callback. Delivers changes on MESSAGE THREAD via AsyncUpdater. Does NOT create/destroy parameters.
-- **Model::Listener::parameterChanged** — fires on the calling thread when parameter value changes. Processor, View, and other listeners receive parameter events through this.
-- **Flush timer** — adaptive 60/120 Hz. Iterates adapters, writes dirty atomics to VT properties.
-
-### Packed Value Transport — jam::Size
-
-Window dimensions are packed as `jam::Size<int16_t>`, stored on VT as a single int property. One property write = one VTPC = one parameterChanged = atomic resize.
-
-- **Write:** `jam::Size<int16_t> (width, height).toInt()` → `state.setProperty (ID::size, ...)`
-- **Read:** `jam::Size<int16_t> { appModel.getValue (Id::toType (Id::window), Id::size) }` → structured binding `auto [w, h] = size`
-- **Parameter:** `Parameter<int>` with adapter fires `parameterChanged (ID::size)`
-
-This pattern avoids separate width/height parameters that would fire two events per resize.
+- **`addInt`, `addInt64`, `addFloat`, `addBool`, `addText`** — register one typed slot for a group and an identifier. The slots live as long as the Model.
+- **`storeValue`** — writes a slot from any thread, with no lock and no allocation.
+- **Flush** — a dirty slot triggers the `jam::AsyncUpdater` of the Model, which writes the dirty slots into the `Properties` tree on the message thread. A one-shot `jam::Timer` limits the flush to 120 Hz. No timer runs when nothing is dirty.
+- **Reverse sync** — an edit of the `Properties` tree writes the slot (`Model::propertyChanged`).
+- **`jam::Parameters::Attachment`** — connects one slot to a callback on the MESSAGE THREAD. It creates and destroys no parameter.
 
 ---
 
 ## Rendering Engine — jam::CpuGraphicsEngine and jam::VulkanGraphicsEngine
 
-Two JAM engines replace JUCE's default renderers for all painting — panes, chrome, and
-the hosted plugins' editors under ENAX. `jam::Desktop` sets two factories on `jam::ComponentPeer`: the primary one (`VulkanGraphicsEngine::createContextForHandle`) and the fallback one (`CpuGraphicsEngine::createContext`) (`jam_gui_basics/desktop/jam_Desktop.cpp:19-77`). `ComponentPeer::createExternalContext` tries the primary factory, then the host factory, then the fallback factory (`jam_ComponentPeer.cpp:120-141`). Under END, EVE's `engine` rule sets END's factory as the host factory (`jam_ENAXClientExtensions.cpp:21`). `setGpuAvailable` only stores the flag (`jam_VulkanGraphicsEngine.cpp:261-264`).
+Two JAM engines do all painting — panes, chrome, and
+the hosted plugins' editors under ENAX. `jam::Desktop` sets two factories on `jam::ComponentPeer`: the primary one (`VulkanGraphicsEngine::createContextForHandle`) and the fallback one (`CpuGraphicsEngine::createContext`). `ComponentPeer::createExternalContext` tries the primary factory, then the host factory, then the fallback factory. Under END, EVE's `engine` rule sets END's factory as the host factory (`ENAXClientExtensions` constructor). `setGpuAvailable` only stores the flag.
 
 ### Ownership / Lifecycle
 
-- Each engine is a `jam::Instance` and a `juce::DeletedAtShutdown`
-  (`jam_CpuGraphicsEngine.h:31-32`, `jam_VulkanGraphicsEngine.h:69-73`). See "Shared
+- Each engine is a `jam::Instance`, held by a function-local static in its `getOrCreate`. See "Shared
   Resources" above for their members.
-- Created **exactly once**, in `ENDApplication::initialiseVulkan()` (`Main.cpp:373-395`):
+- Created **exactly once**, in `ENDApplication::initialiseVulkan()`:
   `jam::VulkanGraphicsEngine::getOrCreate (maxImageExtent, ProjectInfo::projectName,
-  jam::VulkanGraphicsEngine::getFrameBudget(), cacheFile, canUseGpu)` (`:388`). Its
-  `getOrCreate` creates the CPU engine first (`jam_VulkanGraphicsEngine.h:147-149`).
+  jam::VulkanGraphicsEngine::getFrameBudget(), cacheFile, canUseGpu)`. Its
+  `getOrCreate` creates the CPU engine first.
   - `maxImageExtent` — `VulkanGraphicsEngine::getPrimaryDisplayExtent()`.
   - `cacheFile` — the pipeline cache under END's own `cache` directory
     (`ConfigDirectory::Config::path`), named by `jam::String::toFileName`. JAM decides no
     path.
-  - `canUseGpu` — the `useGpu` row of the display config.
-- `style.initialiseStyle()` runs after the engines exist and creates the `jam::StyleManager` over the THEMES tree. `ENDStyle::setTheme()` then calls `setFontRasterization()` and `setEmbolden()` on the default `jam::StyleSheet`, which tell `jam::CpuGraphicsEngine` (`ENDStyle.cpp:49-58`, `:98-106`).
+  - `canUseGpu` — the `Id::useGpu` row of the display table.
+- `initialiseVulkan` builds `ENDStyle` after the engines exist. Its constructor creates the `jam::StyleManager` over the THEMES tree. `ENDStyle::setTheme()` then calls `setFontRasterization()` and `setEmbolden()` on the default `jam::StyleSheet`, which tell `jam::CpuGraphicsEngine`.
 - **Never reset or reconstructed.** The `useGpu` config event re-applies the background
   and the post-process (`Main.cpp`, `registerEvents`); `isGpuAvailable()` selects them.
 
@@ -302,11 +285,11 @@ the hosted plugins' editors under ENAX. `jam::Desktop` sets two factories on `ja
 
 jam_vulkan speaks vulkan-hpp exclusively — no raw C Vulkan API anywhere in module code.
 - **Vendored matched pair** — SDK 1.4.350 header generation (C + `.hpp` set) at
-  `Poems/Vulkan/` (`end/CMakeLists.txt:340-342`), pinned identical across machines; `vulkan.hpp`'s
+  `Poems/Vulkan/`, pinned identical across machines; `vulkan.hpp`'s
   `VK_HEADER_VERSION` static_assert enforces the pairing at compile time.
 - **Config site** — one, `jam_vulkan.h`: `VULKAN_HPP_NO_EXCEPTIONS`,
   `VULKAN_HPP_ASSERT_ON_RESULT` is empty, before the include. The call sites check each result.
-  `-fno-strict-aliasing` on the module TU (AppBuilder.cmake). `vulkan_raii.hpp` and
+  `-fno-strict-aliasing` on the module TU (`jam/cast/jam.cast`). `vulkan_raii.hpp` and
   `vulkan_format_traits.hpp` are included.
 - **`vk::raii` handles own every Vulkan object.** VMA buffers and images stay in JAM's own wrappers. Dispatch is static
   (link-time symbols, zero indirection).
@@ -318,27 +301,28 @@ jam_vulkan speaks vulkan-hpp exclusively — no raw C Vulkan API anywhere in mod
   `vmaCreate*` out-param temporaries, wrapped immediately.
 - **Device conformance** — instance requests `VK_KHR_portability_enumeration` (+ flag)
   when present; `VK_KHR_portability_subset` presence-checked before enable; validation
-  layer + debug-utils messenger wired in debug builds only (messages → `jam::debug::Log`,
-  errors → `jassertfalse`), compiled out of release entirely.
+  layer + debug-utils messenger wired in debug builds only (messages → `jam::Logger::write`,
+  errors → `EXPECT_FALSE`), compiled out of release entirely.
 - **Present mode** — `VulkanSwapchain::selectPresentMode()`: enumerate, prefer MAILBOX, fall
   back FIFO (spec-guaranteed) — replaces the previous hardcoded FIFO.
 
 ### Engine Dispatch (per paint)
 
 ```
-VulkanGraphicsEngine::createContextForHandle (handle, …)  (jam_VulkanGraphicsEngine.cpp:330-425)
+VulkanGraphicsEngine::createContextForHandle (handle, …)
   GPU available
-    → getOrCreateGraphics (handle): one VulkanGraphics per peer (.cpp:302-327)
+    → getOrCreateGraphics (handle): one VulkanGraphics per peer
     → jam::VulkanLowLevelGraphicsContext
   no Vulkan context made (macOS)
-    → CpuGraphicsEngine::createContext (height, scale)    (.cpp:419-422)
+    → CpuGraphicsEngine::createContext (height, scale)
 ```
 
-**CPU lane** — `jam::CpuLowLevelGraphicsContext`, a `jam::GraphicsContext`, decorates a JUCE native
-context: the base context draws everything except glyphs, which route through the CPU
+**CPU lane** — `jam::CpuLowLevelGraphicsContext`, a `jam::GraphicsContext`, draws through Core
+Graphics on macOS and through Direct2D on Windows. Glyphs and cached paths route through the CPU
 engine's `jam::GlyphAtlas`. The
-glyph typeface is the current font's, interned in the binary's own `jam::Typeface`, so a
-hosted plugin and END each resolve their own typeface index.
+glyph typeface is the current font's `jam::Typeface::Entry`. The context registers it in the
+`jam::Typeface` table of its own binary, so a
+hosted plugin and END each keep their own typeface index.
 
 ### GPU Draw Architecture
 
@@ -381,21 +365,21 @@ use it (see below):
 
 | Backend | Rasterizer | Character |
 |---|---|---|
-| `edgeTable` | JUCE EdgeTable coverage | unhinted, platform-identical |
+| `edgeTable` | JAM edge table coverage | unhinted, platform-identical |
 | `freetype` | vendored FreeType (unhinted, no stem darkening) | unhinted, platform-identical |
 | `native` | CoreText (mac) / DirectWrite (Windows) | OS-native smoothing, per-OS look |
 
 - Coverage conditioning: a gamma+contrast LUT (theme: `gamma` — sRGB-derived 2.2
   default — and `contrast`) applied at the single atlas-write site, backend-blind.
-- **Embedded fonts:** `jam::Typeface::getInstance()` is the `typeface` member of
-  `jam::CpuGraphicsEngine` (`jam_CpuGraphicsEngine.h:150`). `StyleSheet::getOrCreateTypeface` registers each embedded typeface with `jam::Typeface::registerTypeface()` (`jam_StyleSheet.cpp:143-167`), so the same Typeface object goes into every font and every atlas key.
+- **Embedded fonts:** `jam::Typeface::getInstance()` is the typeface table of
+  `jam::CpuGraphicsEngine`. `StyleSheet::getOrCreateTypeface` registers each embedded typeface with `jam::Typeface::registerTypeface()`, so the same entry goes into every font and every atlas key. A face that a hosted plugin paints is registered as a hosted typeface. It never takes part in END's own name search or fallback search.
 - System fonts (user config): `jam::Typeface::registerSystemTypeface()` interns an installed
-  system font. The atlas draws its glyphs from the JUCE outline
-  (`juce::Typeface::getLayersForGlyph` / `getOutlineForGlyph`) through the EdgeTable path,
+  system font. The atlas draws its glyphs from the outline
+  through the edge table path,
   whatever the backend setting.
-- Color/emoji fonts: never enter the grayscale backends — JUCE ImageLayer path renders
-  them into the BGRA emoji atlas.
-- A theme change runs `ENDStyle::setTheme()`, which calls `StyleSheet::setFontRasterization()`, then `setAppearance()` (`ENDStyle.cpp:78-115`). Font family and size changes give new atlas keys and need no other step.
+- Color/emoji fonts: never enter the grayscale backends — their colour image goes
+  into the BGRA emoji atlas.
+- A theme change runs `ENDStyle::setTheme()`, which calls `StyleSheet::setFontRasterization()`, then `setAppearance()`. Font family and size changes give new atlas keys and need no other step.
 
 ### Shaders
 
@@ -412,10 +396,12 @@ Two user-shader slots, both multi-pass: N named buffer passes (every regular, no
 file in the shader project directory, keyed by its extensionless stem, lexicographic
 order; `Common`/`Image` special) + mandatory Image pass. Driven entirely by config
 (`display.md` graphics table; `ConfigShader` enumerates the project directory into
-its state tree; hot reload = init path):
+its state tree; hot reload = init path). A shader file change starts no reload:
+`ConfigModel::fileChanged` accepts only md and svg files. A shader edit loads with the
+`reload` command, or with the next md or svg change:
 
 ```
-file change (markdown/GLSL) → CONFIG state → ID::background / ID::postProcessing event
+config load → CONFIG state → Id::background / Id::postProcessing event
   → View funnel — full recompile (setBackground / setPostProcess) or cheap
     param-only path (setBackgroundParams / setPostProcessParams)
   → jam::VulkanShaderCompiler (shaderc, vendored + isolated in jam_vulkan) → jam::VulkanShader → consumer
@@ -441,7 +427,7 @@ file change (markdown/GLSL) → CONFIG state → ID::background / ID::postProces
   this keeps the compiler decoupled from any one consumer's `Identifier.h` (JAM is a shared
   framework, consumed by more than one project). Compiles via `shaderc_combined`, linked
   from `Poems/Vulkan/macOS/lib/` on macOS and from `jam_vulkan/lib/` on Windows
-  (`end/CMakeLists.txt:397-410`). Compile failure → `debug::Log` + nullptr;
+  (`jam/cast/jam.cast`). Compile failure → `jam::Logger::write` + nullptr;
   callers keep the last-good shader. Opacity semantics differ per slot in the generated
   `main()`: background = `userColor.a * opacity` (transparency); post-process = an
   rgb-only effect-intensity mix against the STRAIGHT-alpha scene, re-premultiplied by
@@ -505,7 +491,7 @@ no in-place image update). It assigns no slot and writes no descriptor itself �
 - **The glyph atlas** — `jam::VulkanTextureCache::gpuImages` is a `jam::HashMap<Type,
   jam::VulkanBindlessTexture>` (one per atlas GPU slot type); the texture cache uploads
   the atlas, the atlas holds no GPU object.
-- **The file-decoder path** — `juce::ImageFileFormat::loadFrom` → `BitmapData` →
+- **The file-decoder path** — the JAM image loader → `BitmapData` →
   `BindlessTexture::upload()`, DEVICE_LOCAL + DEDICATED for static LUTs — the second producer
   sharing the exact same upload path (no atlas-path copy).
 
@@ -517,8 +503,8 @@ resource-manifest-only `.slangp` — `textures=` (`a=path`, `a_linear`, `a_wrap_
 `a_mipmap` per RetroArch's own convention, `gfx/video_shader_parse.c` vocabulary) plus `mesh=`
 (the OBJ mesh connection, below) — no `shaders=`/passes at all.
 
-Format itself is content-derived (`ConfigShader::loadFromPath()`, `Source/config/
-ConfigModel.cpp`): the directory's own `.slangp` (when one exists) is parsed via
+Format itself is content-derived (`ConfigShader::loadFromPath()`,
+`Source/config/ConfigShader.cpp`): the directory's own `.slangp` (when one exists) is parsed via
 `jam::VulkanShaderPreset::parse()` — the ONE lex every reader shares — and a parsed result
 with one or more passes is `slang`; an absent `.slangp`, or a zero-pass one, is `shadertoy`.
 
@@ -556,18 +542,18 @@ by `ShaderCompiler::compile()` into `jam::VulkanShader::meshPath`.
 ### Mesh Subsystem — `jam::WavefrontObj` + Vertex Pulling
 
 **`jam::WavefrontObj`** (`jam_graphics/mesh/`) — clean-room OBJ/MTL loader, deps stay
-`juce_core`-family only (no `vk::`, no 3D-math) so both the native Vulkan renderer and a
+`jam_core`-family only (no `vk::`, no 3D-math) so both the native Vulkan renderer and a
 future runtime-JS asset seam can consume the same parsed mesh data. SoA `Shape`/`Mesh`
 (`jam::Array` PODs) + full-standard `Material` (Phong + PBR fields; the render path consumes
-diffuse + normal). Beyond the JUCE example parser: relative/negative face-vertex index
+diffuse + normal). Features: relative/negative face-vertex index
 resolution, out-of-bounds detection and degenerate-face skip (warn-and-continue, never
 fatal), n-gon triangulation via `jam::Earcut` (dominant-plane projection + Newell's method for
 the face normal), smoothing-group-aware normal generation when a shape carries no `vn` data,
 and per-shape `(v, vt, vn)` triple dedup via `jam::HashMap<TripleIndex, Index,
 TripleIndex::Hash>`. Keyword dispatch (`v`/`vn`/`vt`/`f`/`g`/`o`/`s`/`usemtl`/`mtllib` and the
 MTL keyword set) is table-driven via `jam::Function::Map`, never an if/else chain.
-Diagnostics accumulate into the caller's `juce::StringArray` (warn-and-continue); the only
-fatal condition is an unreadable `mtllib` file, surfaced as a `juce::Result` failure.
+Diagnostics accumulate into the caller's `jam::Strings` (warn-and-continue); the only
+fatal condition is an unreadable `mtllib` file, surfaced as a `jam::Result` failure.
 
 **`jam::Earcut`** (single-ring ear-clipping triangulation) relocated from the former
 `jam_vulkan/earcut/` to `jam_graphics/mesh/` — now shared by both path-fill triangulation
@@ -602,7 +588,7 @@ own index sub-range.
   `jam::VulkanShaderComponent`'s own gesture state machine (`mouseDrag()` — the SAME
   `jam::Component` override this component's own direct-hit path already used, invoked
   as a `jam::MouseListener` callback once `ENDView` registers it via
-  `addMouseListener (&background, true)` (`ENDView.cpp:17`), mirroring the SAME event stream its iMouse
+  `addMouseListener (&background, true)`, mirroring the SAME event stream its iMouse
   tracking already intercepts — separate state, separate purpose, not iMouse itself).
   `ENDView` holds zero orbit state of its own.
 - `getViewMatrix()`/`getProjectionMatrix()` (`GLM_FORCE_DEPTH_ZERO_TO_ONE`, right-handed —
@@ -653,25 +639,25 @@ submits + presents only when the count reaches zero.
 
 | Method | Thread |
 |--------|--------|
-| `ENDApplication::initialiseVulkan()` (engine creation, `ENDStyle::initialiseStyle()`) | MESSAGE (app init) |
-| `useGpu` event → `setBackground()` / `setPostProcess()` | MESSAGE (VT listener) |
-| `VulkanGraphicsEngine::createContextForHandle()` (engine dispatch, per-peer Graphics) | MESSAGE (JUCE paint dispatch) |
-| Both lanes' draw overrides | MESSAGE (JUCE paint dispatch) |
+| `ENDApplication::initialiseVulkan()` (engine creation, `ENDStyle` construction) | MESSAGE (app init) |
+| `useGpu` event → `setBackground()` / `setPostProcess()` | MESSAGE (Properties listener) |
+| `VulkanGraphicsEngine::createContextForHandle()` (engine dispatch, per-peer Graphics) | MESSAGE (peer paint) |
+| Both lanes' draw overrides | MESSAGE (peer paint) |
 | `jam::GlyphAtlas` (all methods, explicit doxygen contract) | MESSAGE only |
 | `Graphics::endFrame()` (submit + present) | MESSAGE (LLGC destructor) |
-| `ENDStyle` theme event (`registerStyle`, `setTheme`, `setAppearance`) | MESSAGE (VT listener) |
-| View shader funnels (`setBackground`/`setPostProcess`, shaderc compile) | MESSAGE (VT listener) |
-| `jam::VulkanShaderComponent` timer → `repaint()` | MESSAGE (juce::Timer) |
+| `ENDStyle` theme event (`registerStyle`, `setTheme`, `setAppearance`) | MESSAGE (Properties listener) |
+| View shader funnels (`setBackground`/`setPostProcess`, shaderc compile) | MESSAGE (Properties listener) |
+| `jam::VulkanShaderComponent` timer → `repaint()` | MESSAGE (jam::Timer) |
 
 ---
 
 ## Message System — MessageOverlay
 
-MessageOverlay inherits `jam::Component` + `jam::Model::Component` + `juce::Timer`.
+`jam::MessageOverlay` inherits `jam::Component` and `jam::Timer`.
 
-- **registerParameters()** creates ParameterText for ID::message + ParameterAttachment with showMessage callback.
-- **Writers** call `ENDModel::setMessage(text)` → retrieves ParameterText → setValue (any thread, lock-free).
-- **Delivery:** ParameterAttachment delivers to showMessage on MESSAGE THREAD via AsyncUpdater.
+- **registerParameters (model)** creates one `jam::Parameters::Attachment` on `Id::message` with a showMessage callback.
+- **Writers** call `ENDModel::setMessage (text)`, which stores the text slot (any thread, lock-free).
+- **Delivery:** the attachment delivers to showMessage on MESSAGE THREAD.
 - Called from `ConfigModel` (load success/error).
 
 ---
@@ -681,17 +667,19 @@ MessageOverlay inherits `jam::Component` + `jam::Model::Component` + `juce::Time
 ```
 binary defaults (BinaryData, built once into ConfigModel::state at construction)
 markdown files on disk (overlay — ~/.config/end/*.md, themes/<name>/*.md)
-  → ConfigModel::saveToPath and ConfigTheme::saveToPath: jam::ConfigDocument::
-    getOrCreateDefaultFile writes the default text when a file is missing or its
+  → ConfigDirectory::addFileTables: jam::ConfigDocument::getOrCreateFileDocument
+    writes the default text when a file is missing or its
     front-matter version is older (the binary text for display.md and keys.md; the
-    binary front matter + the markdown of style.css for theme.md)
-  → ConfigModel::watcher (jam::File::Watcher, Extensions::md-filtered) detects change
+    binary front matter + the markdown of style.css for theme.md). ConfigModel::
+    saveToPath and ConfigTheme::saveToPath create the folders and the flex svg files
+  → ConfigModel::watcher (jam::FileWatcher) detects a change;
+    ConfigModel::fileChanged accepts the md and svg extensions
   → ConfigModel::fileChanged tells ConfigModel::loadFromPath() to re-read: per file,
     ConfigDirectory::addFileTables validates the disk document with the
     jam::ConfigValidator rules and the rules of the binary document, then appends
-    the tree that its getValueTree function gives: ConfigDocument::getValueTree for
+    the tree that its getTree function gives: ConfigDocument::getProperties for
     display.md and keys.md; for themes/<name>/theme.md, ConfigTheme's getStyleTree,
-    which is CssDocument::parse (CssWriter {}.getText (document)).getValueTree
+    which is CssDocument::parse (CssWriter {}.getText (document))->getProperties
     (THEMES, style). theme.md
     is the markdown of style.css, written by ConfigDocument::toDocument (CssDocument)
     (the same jam path EVE's PluginEditorLayout uses)
@@ -699,46 +687,46 @@ markdown files on disk (overlay — ~/.config/end/*.md, themes/<name>/*.md)
     failed file or table adds nothing, so its binary rows stay
   → ConfigModel::getRowValue returns a row's dark value while display.md appearance
     (AUTO follows the OS, via jam::StyleSheet::isDark) is dark
-  → valueTreePropertyChanged fires on all listeners
+  → propertyChanged fires on all listeners
   → each listener reacts: ENDStyle registers the THEMES tree in
     jam::StyleManager and sets the theme and the appearance; ENDApplication
     applies the window flags (alwaysOnTop, titleBarButtons), the theme cascade and
     the shaders; ENDView applies the background and mouse config.
 ```
 
-Config delivery: consumers listen on ConfigModel's tree. No referTo. No manual distribution cascade. Standard JUCE ValueTree listener chain. A load or validation failure's accumulated error text (or the success message on a clean load) is written to `MessageOverlay` via `ENDModel::setMessage`.
+Config delivery: consumers listen on ConfigModel's tree. No referTo. No manual distribution cascade. Standard `jam::Properties::Listener` chain. A load or validation failure's accumulated error text (or the success message on a clean load) is written to `MessageOverlay` via `ENDModel::setMessage`.
 
 ---
 
 ## Plugin Architecture Mapping
 
-END hosts audio plugins through JUCE's default formats and
-`jam::ClapPluginFormat` — the JUCE-audio-plugin analogy below names the
+END hosts audio plugins through the JAM formats (`Nexus::addFormats`) — the
+audio-plugin analogy below names the
 literal hosting relationship:
 
-| JUCE Audio Plugin | END |
+| Audio Plugin | END |
 |---|---|
-| Host (DAW) | `Nexus` (owns `ENDModel`, all Sessions, the `juce::AudioPluginFormatManager` and the one `juce::AudioProcessorGraph`) |
+| Host (DAW) | `Nexus` (owns all Sessions, the `jam::AudioPluginFormatManager` and the one `jam::AudioProcessorGraph`; refers to the `ENDModel` that `ENDApplication` owns) |
 | Project / session state | `end::Session` (gui-less: uuid-keyed graph node ids under one SESSION row) |
-| PluginProcessor | The hosted plugin's own `juce::AudioPluginInstance`. `Session::loadPlugin` creates it asynchronously when the pane row's `Id::plugin` changes, and `Session::addPlugin` adds it to the graph, which owns it |
+| PluginProcessor | The hosted plugin's own `jam::AudioPluginInstance`. `Session::loadPlugin` creates it when the pane row's `Id::plugin` changes, and `Session::addPlugin` adds it to the graph, which owns it |
 | Host-side APVTS analog | `jam::Model` (`ENDModel`, `ConfigModel`) — the hosted plugin owns its own parameter state internally |
-| APVTS::Listener | `jam::Model::Listener` |
-| ParameterAttachment | `jam::Model::ParameterAttachment` |
+| Parameter listener | `jam::Properties::Listener` |
+| ParameterAttachment | `jam::Parameters::Attachment` |
 | Plugin's audio clock | The plugin's own clock |
-| PluginEditor | The hosted plugin's own `juce::AudioProcessorEditor`, created via `createEditorAndMakeActive()` when the pane row receives `Id::name`, after layout, and parented by `EditorView` (`EditorView::createProcessorEditor`) |
-| Host automation | The plugin tree only (SPEC section 1.5). `Session::addPlugin` reads the raw chunk of the VST2 instance once (`getVSTClient()->getChunkData`; `getStateInformation` returns the FXB wrapper). It appends a held row with only the type and the `Id::uuid` of the chunk under the `plugin` child of the pane row. The plugin connects its own `jam::ModelConnection` (a member of the processor, after its model) to the `jam::ModelServer` of `Nexus`, which serves the tree of `ENDModel`. The first message is the complete plugin tree. The server connection creates its synchroniser, then replaces the held row that has the same `Id::uuid` with the synced tree (`jam::ModelServer::Connection::messageReceived`). `EditorView::valueTreeChildAdded` reacts to that child. It writes on the attached `terminal` row, in this order: the pane row `cwd` (a new pane only; the pane row loses it), the `focus` of the pane row, and the `width` and `height` of the pane (`EditorView::resized`). Later END writes `focus` when the pane row's `Id::focus` changes (`Session::registerEvents`), `mode` from the `normal` and `open` actions (`EditorView::setMode`), an empty `markdownFile` from the close key (`EditorView::perform`, `closeTerminalPane`), and the size on each `EditorView::resized`. `Session` keeps the `cwd` of the last focused terminal on the sessions row, and the new-row constructor of `EditorView` copies it to every new pane row (add, split, corner drag, file drop). EVE sets its editor size from the rows. A hosted VST2 editor is not resizable by its host, so `EditorView::setEditorBounds` only moves it. A pane split or swap moves rows (remove, then add), so the life of a connection does not follow its place in the tree. The server drops a connection only when its peer disconnects: `Connection::connectionLost` removes its tree, then tells its owner (`jam::ModelServer::removeConnection`), the JUCE pattern of `juce_ConnectedChildProcess.cpp:122` |
+| PluginEditor | The hosted plugin's own `jam::AudioProcessorEditor`, created via `createEditor()` when the pane row receives `Id::name`, after layout, and parented by `EditorView` (`EditorView::createProcessorEditor`) |
+| Host automation | The plugin tree only (SPEC section 1.5). `Session::addPlugin` reads the state of the instance once (`getStateInformation`). It appends a held row with only the type and the `Id::uuid` of that state under the `plugin` child of the pane row. The plugin connects its own `jam::PropertiesConnection` (a member of the processor, after its model) to the `jam::PropertiesServer` of `Nexus`, which serves the tree of `ENDModel`. The first message is the complete plugin tree. The server connection creates its synchroniser, then replaces the held row that has the same `Id::uuid` with the synced tree (`jam::PropertiesServer::Connection::messageReceived`). `EditorView::childAdded` reacts to that child. It writes on the attached `terminal` row, in this order: the pane row `cwd` (a new pane only; the pane row loses it), the `focus` of the pane row, and the `width` and `height` of the pane (`EditorView::resized`). Later END writes `focus` when the pane row's `Id::focus` changes (`Session::registerEvents`), `mode` from the `normal` and `open` actions (`EditorView::setMode`), an empty `markdownFile` from the close key (`EditorView::perform`, `closeTerminalPane`), and the size on each `EditorView::resized`. `Session` keeps the `cwd` of the last focused terminal on the sessions row, and the new-row constructor of `EditorView` copies it to every new pane row (add, split, corner drag, file drop). EVE sets its editor size from the rows. A hosted VST2 editor is not resizable by its host, so `EditorView::setEditorBounds` only moves it. A pane split or swap moves rows (remove, then add), so the life of a connection does not follow its place in the tree. The server drops a connection only when its peer disconnects: `Connection::connectionLost` removes its tree, then tells its owner (`jam::PropertiesServer::removeConnection`) |
 
 ### Hosting Contract
 
-- END hosts any VST2, VST3 or AU plugin. CLAP follows later.
+- END hosts any CLAP, VST2, VST3 or AU plugin (`Nexus::addFormats`).
 - One load path: the `loadPlugin (plugin)` action writes the plugin file into `Id::plugin` of the focused pane row. The default argument is the bundle that `Nexus::getOrCreatePlugin` returns, the first entry of the plugin archive. A dropped plugin file is the override. `Session` reacts to that Model event.
-- One split path: `ENDView::addPane (edge)` splits the focused pane in half, or adds a pane. The split keys, `newTab` and a file drop each run it, then `loadPlugin` (`ENDView::registerSplitActions`, `ENDView::registerTabActions`, `EditorView::DropTarget::filesDropped`). The new-row constructor of `EditorView` writes the `cwd` of the sessions row to the new pane row, and the attach tells it to the plugin. The corner drag calls `TabView::split (edge, proportion)`, then runs `loadPlugin`.
-- Lifecycle: `ENDApplication` owns `ENDModel`, `ConfigModel` and the window. It creates `Nexus` and the window only in the process that hosts. With the `server` row false, that is the process that the system launched. With `server` true, it is the process that a launch starts detached with `--server` (SPEC section 1.8). `ENDApplication::systemRequestedQuit` ends the process, or destroys the window and keeps `Nexus`. `ENDView` builds its views from the rows that exist (`ENDView::addSessions`). `ENDApplication::settings` is `END.settings` only when `ENDApplication::isServer` is true. Otherwise it is `juce::File {}`, which JUCE neither reads nor writes (`juce_PropertiesFile.cpp:145`, `:184`), so a standalone launch starts with a new Model. At shutdown, the process that hosts saves the sessions to the `sessions` key of `settings` (`Nexus::getSessionsState`, which holds each plugin's `getStateInformation` blob as `state`). `ENDApplication::host` restores them before the window (`Nexus::setSessionsState`, the adopt constructor of `Session`, and `setStateInformation` in `Session::addPlugin` before the graph adds the plugin).
-- EVE is known: `Nexus::registerEVE` lists EVE's description at construction, so the first EVE load runs no scan.
-- The lane identity is format-bound: `Session::addPlugin` reads the plugin's `Id::uuid` from the raw VST2 chunk (`getVSTClient()->getChunkData`), and the server connection attaches the synced tree in place of the held row with that id. With VST3 or AU, no held row exists and the tree does not attach (`CLAUDE.md`, ENAX Plugin Format).
+- One split path: `ENDView::addPane (edge)` splits the focused pane in half, or adds a pane. The split keys, `newTab` and a file drop each run it, then `loadPlugin` (`ENDView::registerSplitActions`, `ENDView::registerTabActions`, `EditorView::DropTarget::filesDropped`). The new-row constructor of `EditorView` writes the `cwd` of the sessions row to the new pane row, and the attach tells it to the plugin. The end of a corner drag invokes `splitVertical`, `splitHorizontal` or a join command (`TabView::mouseUp`), so it takes the same path as the keys.
+- Lifecycle: `ENDApplication` owns `ENDModel`, `ConfigModel` and the window. It creates `Nexus` and the window only in the process that hosts. With the `server` row false, that is the process that the system launched. With `server` true, it is the process that a launch starts detached with `--server` (SPEC section 1.8). `ENDApplication::systemRequestedQuit` ends the process, or destroys the window and keeps `Nexus`. `ENDView` builds its views from the rows that exist (`ENDView::addSessions`). `ENDApplication::settings` is `END.settings` only when `ENDApplication::isServer` is true. Otherwise it is `jam::File {}`, which `jam::PropertiesFile` neither reads nor writes, so a standalone launch starts with a new Model. At shutdown, the process that hosts saves the sessions to the `sessions` key of `settings` (`Nexus::getSessionsState`, which holds each plugin's `getStateInformation` blob as `state`). `ENDApplication::host` restores them before the window (`Nexus::setSessionsState`, the adopt constructor of `Session`, and `setStateInformation` in `Session::addPlugin` before the graph adds the plugin).
+- EVE is held from construction: `Nexus::registerEVE` holds the module of the EVE bundle and, on macOS, registers its Audio Unit. `Session::loadPlugin` gets the description of the file at each load.
+- The lane identity comes from the state: `Session::addPlugin` reads the plugin's `Id::uuid` from `getStateInformation()`, and the server connection attaches the synced tree in place of the held row with that id. VST2 and VST3 return the state of the plugin unchanged. AU returns a serialized property list, so with AU no held row exists and the tree does not attach (`CLAUDE.md`, ENAX Plugin Format).
 - `EditorView::DropTarget` sits in front of every child of a pane. A file drag that enters it focuses the pane. A plugin file dropped on it runs `matrix.split (pane.getEdge (point))`, then writes the file to `Id::plugin` of the new pane (`EditorView::DropTarget::filesDropped`). Every new pane comes from the new-row constructor of `EditorView`, which writes the last-focused `cwd` of the sessions row on the new pane row.
 - A resizable editor takes the inner pane area. Any other editor sits at the inset position.
-- Tabs follow the Model: `SessionView` creates and destroys a `TabView` from the add and remove events of its tab rows. The last tab removed runs `quit`. `Session` listens on the parent `sessions` row, so JUCE destroys a closed tab's editors before `Session` removes its plugins.
+- Tabs follow the Model: `SessionView` creates and destroys a `TabView` from the add and remove events of its tab rows. The last tab removed runs `quit`. `TabView::childRemoved` removes the plugin after its editor is gone.
 - An instance can later move to its own window (undocked editor) without a new instance, because `Session` owns the instance and the pane owns only the editor.
 
 ### ENAX — END Native API eXtension
@@ -746,17 +734,14 @@ literal hosting relationship:
 ENAX is the contract between END and its in-house plugins. The plugin is not
 hardcoded to END. The contract is formalised and enforced at run time.
 
-- **Host identity.** `jam/patch/juce-plugin-host-type-hook.patch` adds
-  `juce::PluginHostType::END`, `isEND()`, the description `"END"` and a
-  host-file-name row per OS (`hostFilename.startsWith ("END")`).
-  `jam::PluginHostType` (`jam_core/utilities/jam_PluginHostType.h:7-13`)
-  derives from it and is jam's one detection object: `isAUSandboxHost`,
-  `isProToolsHost`, `getHostScale`, each computed once
-  (`jam_PluginHostType.cpp:6-39`).
+- **Host identity.** `jam::PluginHostType` (`jam_audio_processors/utilities/jam_PluginHostType.h`)
+  knows END as one of its host types: `PluginHostType::END` and `isEND()`. It is JAM's one
+  detection object.
 - **Channel.** END exports one C function, `enax_get_extension (const char* id)`
-  (`Main.cpp:17-23`). It returns `Nexus::getExtension (id)`: the
+  (`Main.cpp`). It returns `Nexus::getExtension (id)`: the
   `Nexus::extensions` entry, or nullptr for an absent id (`Nexus::getExtension`).
-  `Nexus::extensions` is also passed to `jam::ClapPluginFormat` (`Nexus::addFormats`).
+  `Nexus::addFormats` also gives each entry to the format manager
+  (`jam::AudioPluginFormatManager::setHostService`).
 - **Ids** (`jam/cast/core.md`, the `enax` rows), their values (the static callbacks and
   getters at the top of `Nexus.cpp`) and their registration (`Nexus::registerExtensions`), each
   the address of a host variable of the matching type:
@@ -764,77 +749,67 @@ hardcoded to END. The contract is formalised and enforced at run time.
   - `Id::enaxPeerDeleted` → `&peerDeletedCallback`
   - `Id::enaxKeyPressed` → `&keyPressedCallback`, which tells END's one key entry:
     `jam::CommandManager::invokeKey` with the window row of `ENDModel`, the same
-    state that `ENDView::keyPressed` passes (`Nexus.cpp:10-15`, `ENDView.cpp:80-83`).
+    state that `ENDView::keyPressed` passes.
     It does not use the keyboard focus state of END. The matched command is posted
     (`invokeKey (key, state, true)`), so a command that deletes the plugin editor runs
-    after the plugin's `ComponentPeer::handleKeyPress` returns
-    (`jam_gui_basics/windows/jam_ComponentPeer.cpp:349-354`).
+    after the plugin's `ComponentPeer::handleKeyPress` returns.
   - `Id::enaxMouseEvent` → `&mouseEventCallback`, which forwards the mouse event to
     the peer of the END component at the screen position of the event
-    (`jam::Desktop::findComponentAt`, `Nexus.cpp:17-27`). When no END component is
+    (`jam::Desktop::findComponentAt`). When no END component is
     at that position (outside every END window), the event goes to the peer of
     the component under END's main mouse source, so a button release outside END
     ends END's drag.
   - `Id::enaxServerPort` → `&serverPortGetter`, which gives `Nexus::getServerPort()`, the bound
-    port of the `jam::ModelServer` of `Nexus`. The ENAX rule `server` of the plugin reads it and
-    connects the plugin's own `jam::ModelConnection`, which syncs the model tree of the plugin.
+    port of the `jam::PropertiesServer` of `Nexus`. The ENAX rule `server` of the plugin reads it and
+    connects the plugin's own `jam::PropertiesConnection`, which syncs the model tree of the plugin.
     The port is the address of the lane, not state. State crosses only the lane.
   - Profiler builds only: `Id::enaxPromptPainted` → `&promptPaintedCallback` and
     `Id::enaxManifestFile` → `&manifestFileGetter` (`Nexus::registerExtensions`).
 - **Rules.** `jam::ENAXClientExtensions` is a mixin of the plugin's processor
-  (`EVEProcessor.h:9`). Its constructor calls `PluginHostType().isEND()` once and,
+  (`EVEProcessor.h`). Its constructor calls `PluginHostType {}.isEND()` once and,
   only under END, registers the END callback of each rule in
-  `jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (), void (juce::ValueTree&), void (juce::File&), void (ModelConnection&)> rules`
+  `Function::Map<Identifier, Function::pointerCapacity, void (), void (Properties&), void (File&), void (PropertiesConnection&)> rules`
   (`jam_ENAXClientExtensions.h`). `applyRule (rule, callback, args…)` runs the
   END callback, or else the caller's `callback` (`ENAXClientExtensions::applyRule`).
   `getExtension` finds `enax_get_extension` in the host executable
   (`ENAXClientExtensions::getExtension`). Each hook reads END's variable through
-  its address at each call, so the plugin keeps no copy of END's value
-  (`jam_ENAXClientExtensions.cpp:9-29`).
+  its address at each call, so the plugin keeps no copy of END's value.
   - `Id::engine`: under END, the plugin reads END's context factory, peer-deleted,
     key and mouse callbacks; its peer hooks forward to END. Elsewhere, it creates its
     own `VulkanGraphicsEngine`. The processor gives this rule to
-    `PluginEditorLayout::create` as its `engineRule` (the `layout` member of `EVEProcessor`), so
-    `jam_plugin_bootstrap` names no host type. The CPU engine is created in every host
-    (`jam_PluginEditorLayout.h:195-202`). The key hook gives END every key before
-    the plugin's components (`jam_gui_basics/windows/jam_ComponentPeer.cpp:349-354`).
-  - `Id::keys`: There is no keys rule. Under END, `EVEView::getViewDefaultKeys` removes the `normal`, `prefix` and `open` rows itself (`eve/Source/EVEView.cpp:739-747`).
-  - `Id::server`: under END, the rule connects the plugin's `jam::ModelConnection` to the
+    `jam::PluginEditorLayout` (the `layout` member of `EVEProcessor`), so
+    the layout names no host type. The CPU engine is created in every host. The key hook gives END every key before
+    the plugin's components (`ComponentPeer::handleKeyPress`).
+  - `Id::keys`: There is no keys rule. Under END, `EVEView::addCommands` removes the `prefix` layer from the default keys and from the config keys itself (`jam::CommandManager::removeLayer`).
+  - `Id::server`: under END, the rule connects the plugin's `jam::PropertiesConnection` to the
     port of `enax.server-port`; elsewhere nothing, so the connection never connects.
   - `Id::size`: under END, the rule is empty, because END authors the editor size; elsewhere the
     plugin writes its own default size (`EVEProcessor` constructor).
   - Profiler builds only: `Id::promptPainted` and `Id::manifestFile`.
-- **Transparency.** The VST2 and VST3 plugin editor wrappers are opaque, as JUCE
-  ships them, except under END
-  (`jam/patch/juce-plugin-transparency-hook.patch`:
-  `setOpaque (! detail::PluginUtilities::getHostType().isEND())`). END's VST2, VST3
-  and AU host windows and `NSViewComponentWithParent` are not opaque (same patch,
-  `juce_VSTPluginFormat.cpp`, `juce_VST3PluginFormat.cpp`,
-  `juce_AudioUnitPluginFormat.mm` hunks).
+- **Transparency.** The plugin editor is opaque in each host except END:
+  `PluginWrapper::openEditor` calls `setOpaque (false)` on the editor under `isEND()`. On the host
+  side, `jam::PluginWindow` and its native container are not opaque.
 - **Focus.** END owns focus. END writes the plugin's `focus` row from the pane row's
   `Id::focus`: `Session::registerEvents` on each change, and `EditorView::valueTreeChildAdded`
   when the plugin tree attaches. END gives keyboard focus to the editor of the focused pane
   (`EditorView::registerEvents`, the `Id::focus` event), and EVE passes it to its default
   component (`PluginEditor::focusGained`). A new EVE editor reads the row itself: it takes keyboard
   focus when it becomes showing and the row is on (`EVEView::parentHierarchyChanged`).
-  `jam/patch/juce-plugin-window-focus-hook.patch` sets
-  `setWantsKeyboardFocus (true)` unconditionally on `VSTPluginWindow` and hands focus to
-  the native plugin view in `focusGained`: `makeFirstResponder` on macOS (VST2 and AU),
-  `SetFocus (pluginHWND)` then `handleFocusLoss()` on the peer on Windows, and
-  `xembedComponent.grabKeyboardFocus()` on Linux/BSD. `Component::takeKeyboardFocus` sets itself
+  `jam::PluginWindow` wants keyboard focus and hands it to
+  the native plugin view in `PluginWindow::focusGained`: `makeFirstResponder` on macOS,
+  `SetFocus` on Windows. `Component::grabKeyboardFocus` sets itself
   as the last focused component of its peer before the peer takes native focus
   (`ComponentPeer::setLastFocusedSubcomponent`), so a component of END that asks for focus gets
-  it, and not the plugin window that had it last. On Windows, the same patch clears
-  `mouseActivateFlags` in `WM_KILLFOCUS`. `jam_MouseInputSource.cpp:138` lets a click
-  grab keyboard focus only when no global mouse hook is set or the peer of the component
-  is focused. The plugin never decides focus itself. In standalone, `EVEStandaloneApp::MainWindow::focusGained`
-  gives the editor focus (`eve/Source/EVEStandaloneApp.cpp:20-23`).
+  it, and not the plugin window that had it last. A click
+  grabs keyboard focus only when no global mouse hook is set or the peer of the component
+  is focused (`jam_MouseInputSource.cpp`). The plugin never decides focus itself. In standalone, `EVEStandaloneApp::MainWindow::focusGained`
+  gives the editor focus.
 - **AU registration.** On macOS, when the plugin bundle is a `.component`
   (`files::audioUnitExtension`), the `Nexus` constructor registers that one bundle in
   the process after `Nexus::getOrCreatePlugin` unpacks it: `CFBundleCreate`, the plist
   `AudioComponents` entries, `CFBundleGetFunctionPointerForName` with `factoryFunction`,
   then `AudioComponentRegister` (`Nexus::registerEVE`, `Nexus::registerAudioUnit`). No other bundle
-  loads. Nexus owns each bundle for the process (`Nexus.h:111`).
+  loads. Nexus owns each bundle for the process (`Nexus::bundles`).
 
 The View is detachable. `EditorView` creates the hosted editor once, when its
 row receives `Id::name` (`EditorView::registerEvents`); `Session` (and its plugin instances)
@@ -847,32 +822,31 @@ A command id is a callback id, owned by the owner of the state that its callback
 changes. Each owner's table carries its default keys. Config only overrides keys by
 command name, and a widget never reads config.
 
-- **END.** `map::CommandId` (`cast/bimaps.md:58-96`). `ENDView` is the one binder
-  (`ENDView.cpp:12`, `:32`, `:418`), `invokeKey` is its one key entry (`:80-83`), and
-  `perform` runs the `commands` entry of the command id (`ENDView.cpp:107-115`).
+- **END.** `map::CommandId` (`cast/bimaps.md`). `ENDView` is the one binder
+  (`ENDView` constructor and its KEYS event), `ENDView::keyPressed` gives a key to `invokeKey`, and
+  `ENDView::perform` runs the `commands` entry of the command id. `ENDView` gives the default keys
+  of `jam::TextEditor` and the KEYS tree to `jam::CommandManager::setKeyPresses`, which joins them.
 - **jam `MatrixComponent`.** `map::MatrixCommandId` (`paneLeft`, `paneDown`, `paneUp`,
   `paneRight`, `focusPane`; `jam/cast/gui_basics.md`) holds the pane focus commands. A direction
   command finds the neighbour and runs `focusPane`. `MatrixComponent::focusPane (component)` is the one
   writer of the focused pane.
-  `ENDView::getNextCommandTarget` gives the commands to the active `TabView`
-  (`ENDView.cpp:92-95`).
+  `ENDView::getNextCommandTarget` gives the commands to the active `TabView`.
 - **jam `TextEditor`.** `map::TextEditorCommandId` with the default keys
   `map::textEditorKeys` (per platform), the modes `map::textEditorModes` and the
   layers `map::textEditorLayers`, one row per command in table order
   (`jam/cast/gui_basics.md`). `TextEditor::getDefaultKeys()` builds the default key sheet.
-- **Plugin binder.** `EVEView::getViewDefaultKeys` joins `TextEditor::getDefaultKeys()` with EVE's own rows. `EVEView::addCommands` keeps a default row only when the config has no row of that name, registers every command target in the view, then sets the key presses (`EVEView.cpp:783-804`).
+- **Plugin binder.** `EVEView::addCommands` gives `TextEditor::getDefaultKeys()` and EVE's own key rows to `jam::CommandManager::setKeyPresses`, which joins them. It first registers every command target in the view.
 - **Mode is per instance.** `jam::CommandManager::setKeyPresses` builds the sheet once:
   one row per key and mode, with the command id, the mode key and the layer; an
   unknown mode token asserts. `invokeKey` is the one key entry: it compares a row's
-  mode and layer with the caller's own state. No row enters JUCE's
-  `KeyPressMappingSet`. The TextEditor mode is the host parameter `mode`, attached
+  mode and layer with the caller's own state. The sheet is the only key table. The TextEditor mode is the host parameter `mode`, attached
   to the editor's node (`TextEditor::bindToModel`).
 - **Layers and sequences.** A row's `layer` names its layer; an empty layer is the
   default layer. A row whose name is a layer name enters that layer (`prefix`). In a
   layer, the prefix key clears the layer and passes through; any other unmatched key
   is dropped. In the default layer an unmatched key passes through. The caller's
   state holds `Id::layer` and `Id::sequence`; a key from another component ends the
-  previous component's sequence. One `juce::Timer` in `CommandManager` ends a
+  previous component's sequence. One `jam::Timer` in `CommandManager` ends a
   sequence or a layer after `sequenceTimeout` (jam default
   `defaultSequenceTimeout`, 1000 ms; a config row overrides it).
 
@@ -898,12 +872,10 @@ members. The law:
   as downstream tells — never by members reaching sideways, upward, or across.
 - **Every other event propagation rides the state machine**: one sole AUTHOR
   writes the change; every listener reacts automatically on its own lane —
-  - **VTPC** (`valueTreePropertyChanged`) — the MESSAGE-thread lane.
-  - **`jam::Model::Listener::parameterChanged`** — the any-thread lane (fires
-    synchronously on the writing thread).
-  The lane split IS the threading contract; the lane order IS the sequencing
-  (parameterChanged reactions land before the flushed VTPC reactions — engine
-  side reacts before view side by construction, never by choreography).
+  - **`propertyChanged`** (`jam::Properties::Listener`) — the MESSAGE-thread lane.
+  - **`jam::Model::storeValue`** — the any-thread lane. The write is lock-free, and the flush
+    delivers it to the message-thread lane.
+  The lane split IS the threading contract.
 - Each reactive object owns an **events map** (`jam::Function::Map` keyed by
   `jam::Identifier`) — direct lookup dispatch, never branch chains.
 
@@ -926,9 +898,9 @@ plugin instances). `TabView`/`EditorView` orchestrate their own presentation
 
 ### The Pattern
 
-| JUCE Plugin | END | Role |
+| Audio plugin | END | Role |
 |---|---|---|
-| APVTS | Model (`jam::Model`) | State bridge — atomics ↔ ValueTree |
+| Parameter state | Model (`jam::Model`) | State bridge — atomics ↔ `jam::Properties` |
 | Host | `Nexus` | Authority — owns Sessions, plugin formats, the graph, ENAX extensions. Persists. |
 | PluginEditor | `EditorView` / `ENDView` | Display — message thread, detachable |
 
@@ -936,21 +908,21 @@ plugin instances). `TabView`/`EditorView` orchestrate their own presentation
 
 ```
 Application:  ENDModel — ENDView — jam::CpuGraphicsEngine — jam::VulkanGraphicsEngine (message thread)
-Hosting:      Nexus — end::Session — hosted juce::AudioPluginInstance (graph node)
+Hosting:      Nexus — end::Session — hosted jam::AudioPluginInstance (graph node)
 ```
 
-- **jam::CpuGraphicsEngine** — CPU fast lane. Owns Typeface, GlyphAtlas and ImageLoader. Owns the CPU form of each image operation (blur, choke, feather, matte). Installs the CPU-lane LowLevelGraphicsContext. Created first, deleted last. Message thread.
+- **jam::CpuGraphicsEngine** — CPU fast lane. Owns Typeface, GlyphAtlas and the image loader. Owns the CPU form of each image operation (blur, choke, feather, matte). Installs the CPU-lane graphics context. Created first, deleted last. Message thread.
 - **jam::VulkanGraphicsEngine** — GPU lane. Owns the shared Device and the per-window Graphics. Tells jam::CpuGraphicsEngine the GPU form of each image operation. When no GPU frame begins, it returns the CPU-lane context. Message thread.
 - **ENDApplication** — the engine owner. Reads the background and post-process config and tells the engines and ENDView. `StyleSheet` tells the CPU engine the font rasterization.
-- **Nexus** — gui-less Host. Owns `ENDModel`, every `Session`, the plugin formats, the one graph, and the ENAX extensions. Globally-owned instance via `jam::Instance<Nexus>`.
-- **end::Session** — owns the graph node ids of the hosted plugins of one SESSION row (`addPlugin`/`removePlugin`), a `juce::ValueTree::Listener` on the sessions row, the parent of its own row (`Session` constructor).
-- **EditorView** — message thread: owns the hosted plugin's `juce::AudioProcessorEditor`. Detachable — the owning `end::Session` (and its plugin instances) persists without an EditorView.
+- **Nexus** — gui-less Host. Owns every `Session`, the plugin formats, the one graph, and the ENAX extensions. Refers to the `ENDModel` that `ENDApplication` owns. Globally-owned instance via `jam::Instance<Nexus>`.
+- **end::Session** — owns the graph node ids of the hosted plugins of one SESSION row (`addPlugin`/`removePlugin`), a `jam::Properties::Listener` on the sessions row, the parent of its own row (`Session` constructor).
+- **EditorView** — message thread: owns the hosted plugin's `jam::AudioProcessorEditor`. Detachable — the owning `end::Session` (and its plugin instances) persists without an EditorView.
 
 ---
 
 ## Layer Violations (FORBIDDEN)
 
-- The paint path must NEVER write to `ValueTree`
+- The paint path must NEVER write to `jam::Properties`
 - Lower layers must NEVER include headers from higher layers
 
 ---

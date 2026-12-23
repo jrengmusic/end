@@ -4,7 +4,7 @@
 @brief Product asset file names — pane split/join corner-menu icons, the plugin offload stamp, and the plugin file extensions.
 
 Each constant is the literal name of an embedded SVG resource, of the offload
-stamp in the plugins folder, of the settings file, or of a file extension.
+stamp in the plugins folder, or of a file extension.
 ```
 
 +------------------------------+---------+----------------------------------+-----------+------------------------------------------------------+
@@ -23,8 +23,4 @@ stamp in the plugins folder, of the settings file, or of a file extension.
 | archive extension            | toCamel | zip                              | toLiteral | Extension of the plugin archives in the binary data. |
 +------------------------------+---------+----------------------------------+-----------+------------------------------------------------------+
 | audio unit extension         | toCamel | component                        | toLiteral | Extension of an Audio Unit bundle.                   |
-+------------------------------+---------+----------------------------------+-----------+------------------------------------------------------+
-| settings file name           | toCamel | END.settings                     | toLiteral | Window state file of END in the config directory.    |
-+------------------------------+---------+----------------------------------+-----------+------------------------------------------------------+
-| theme style sheet            | toCamel | style.css                        | toLiteral | Shipped theme stylesheet resource name.              |
 +------------------------------+---------+----------------------------------+-----------+------------------------------------------------------+

@@ -31,7 +31,7 @@ void TabView::addPane (const jam::Identifier& edge)
 
 void TabView::loadPlugin()
 {
-    getFocusedPane().getProperties().setProperty (Id::plugin, jam::PropertyValue { jam::String { Nexus::getInstance()->getOrCreatePlugin().getFullPathName() } }, nullptr);
+    getFocusedPane().getProperties().setProperty (Id::plugin, jam::PropertyValue { Nexus::getInstance()->getOrCreatePlugin().getFullPathName() }, nullptr);
 }
 
 std::unique_ptr<jam::OwnedComponent> TabView::createChild (jam::UUID uuid)
@@ -55,7 +55,7 @@ std::unique_ptr<jam::OwnedComponent> TabView::createChild (const jam::Properties
 void TabView::setCornerMenus (EditorView& child)
 {
     child.setCornerMenuFactory ([this] { return buildAreaOptionsMenu(); });
-    child.setCornerMenuAction ([this] (int result) { handleAreaOptionsResult (result); });
+    child.setCornerMenuAction ([this] (int result) { commandManager->invokeDirectly (result, false); });
 }
 
 void TabView::childRemoved (jam::UUID uuid, const jam::Properties& row)
@@ -92,13 +92,14 @@ EditorView& TabView::getFocusedPane()
     return get (getFocusedChild());
 }
 
-jam::Identifier TabView::getEdge (const jam::PaneComponent& pane, juce::Point<int> mouseDownPosition, juce::Point<int> offset) const
+jam::Identifier TabView::getEdge (const jam::PaneComponent& pane, jam::Point<int> mouseDownPosition, jam::Point<int> offset) const
 {
+    static constexpr int splitDragThreshold { 8 };
     const auto corner { pane.getCorner (mouseDownPosition) };
-    const bool horizontal { std::abs (offset.getX()) > std::abs (offset.getY()) };
+    const bool horizontal { std::abs (offset.x) > std::abs (offset.y) };
 
     if (not corner.isEmpty()
-        and (std::abs (offset.getX()) >= splitDragThreshold or std::abs (offset.getY()) >= splitDragThreshold))
+        and (std::abs (offset.x) >= splitDragThreshold or std::abs (offset.y) >= splitDragThreshold))
         return horizontal ? (corner.getX() == 0 ? Id::left : Id::right)
                           : (corner.getY() == 0 ? Id::top : Id::bottom);
 
@@ -110,16 +111,16 @@ bool TabView::isHorizontal (const jam::Identifier& edge) noexcept
     return edge == Id::left or edge == Id::right;
 }
 
-bool TabView::isInward (const jam::Identifier& edge, juce::Point<int> offset) const
+bool TabView::isInward (const jam::Identifier& edge, jam::Point<int> offset) const
 {
     const bool horizontal { isHorizontal (edge) };
 
-    return isLow (map::Position::getInstance()->get (jam::Strings::getView (edge))) == ((horizontal ? offset.getX() : offset.getY()) > 0);
+    return isLow (map::Position::getInstance()->get (jam::Strings::getView (edge))) == ((horizontal ? offset.x : offset.y) > 0);
 }
 
-const jam::HashMap<jam::Identifier, juce::CommandID>& TabView::getJoinCommands()
+const jam::HashMap<jam::Identifier, jam::CommandID>& TabView::getJoinCommands()
 {
-    static const jam::HashMap<jam::Identifier, juce::CommandID> joinDirections
+    static const jam::HashMap<jam::Identifier, jam::CommandID> joinDirections
     {
         { Id::left, map::CommandId::joinLeft },
         { Id::bottom, map::CommandId::joinDown },
@@ -214,11 +215,8 @@ void TabView::paintPreview (jam::Graphics& g)
 
             if (edge.isValid())
             {
-                const bool horizontal { isHorizontal (edge) };
-
                 if (isInward (edge, cursor - mouseDownPosition))
-                    paintSplitPreview (g, edge, horizontal ? static_cast<float> (cursor.x) / static_cast<float> (pane->getWidth())
-                                                                      : static_cast<float> (cursor.y) / static_cast<float> (pane->getHeight()));
+                    paintSplitPreview (g, edge);
                 else
                     paintJoinPreview (g, edge);
             }
@@ -228,13 +226,13 @@ void TabView::paintPreview (jam::Graphics& g)
 
 static constexpr std::string_view sizeSeparator { " x " };
 
-void TabView::paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge, float position)
+void TabView::paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge)
 {
     const auto focusedBounds { get (getFocusedChild()).getBounds() };
     const bool splitVertical { isHorizontal (edge) };
     const int splitLine { splitVertical
-                              ? focusedBounds.getX() + static_cast<int> (position * static_cast<float> (focusedBounds.getWidth()))
-                              : focusedBounds.getY() + static_cast<int> (position * static_cast<float> (focusedBounds.getHeight())) };
+                              ? focusedBounds.getX() + static_cast<int> (jam::MatrixComponent::defaultProportion * static_cast<float> (focusedBounds.getWidth()))
+                              : focusedBounds.getY() + static_cast<int> (jam::MatrixComponent::defaultProportion * static_cast<float> (focusedBounds.getHeight())) };
     const auto head { splitVertical ? focusedBounds.withRight (splitLine) : focusedBounds.withBottom (splitLine) };
     const auto tail { splitVertical ? focusedBounds.withLeft (splitLine) : focusedBounds.withTop (splitLine) };
 
@@ -263,50 +261,25 @@ void TabView::paintJoinPreview (jam::Graphics& g, const jam::Identifier& edge)
 }
 
 //==============================================================================
-juce::PopupMenu TabView::buildAreaOptionsMenu()
+jam::PopupMenu TabView::buildAreaOptionsMenu()
 {
     const auto focused { getFocusedChild() };
 
-    juce::PopupMenu menu;
+    jam::PopupMenu menu;
 
     menu.addSectionHeader ("Area Options");
-    menu.addItem (static_cast<int> (AreaOption::splitVertical), "Vertical Split");
-    menu.addItem (static_cast<int> (AreaOption::splitHorizontal), "Horizontal Split");
+    menu.addItem (map::CommandId::splitVertical, "Vertical Split");
+    menu.addItem (map::CommandId::splitHorizontal, "Horizontal Split");
     menu.addSeparator();
-    menu.addItem (static_cast<int> (AreaOption::joinLeft), "Join Left", getNeighbour (focused, Id::left) != jam::UUID::none());
-    menu.addItem (static_cast<int> (AreaOption::joinRight), "Join Right", getNeighbour (focused, Id::right) != jam::UUID::none());
-    menu.addItem (static_cast<int> (AreaOption::joinUp), "Join Up", getNeighbour (focused, Id::top) != jam::UUID::none());
-    menu.addItem (static_cast<int> (AreaOption::joinDown), "Join Down", getNeighbour (focused, Id::bottom) != jam::UUID::none());
+    menu.addItem (map::CommandId::joinLeft, "Join Left", getNeighbour (focused, Id::left) != jam::UUID::none());
+    menu.addItem (map::CommandId::joinRight, "Join Right", getNeighbour (focused, Id::right) != jam::UUID::none());
+    menu.addItem (map::CommandId::joinUp, "Join Up", getNeighbour (focused, Id::top) != jam::UUID::none());
+    menu.addItem (map::CommandId::joinDown, "Join Down", getNeighbour (focused, Id::bottom) != jam::UUID::none());
     menu.addSeparator();
-    menu.addItem (static_cast<int> (AreaOption::swapLeft), "Swap Left", getNeighbour (focused, Id::left) != jam::UUID::none());
-    menu.addItem (static_cast<int> (AreaOption::swapRight), "Swap Right", getNeighbour (focused, Id::right) != jam::UUID::none());
-    menu.addItem (static_cast<int> (AreaOption::swapUp), "Swap Up", getNeighbour (focused, Id::top) != jam::UUID::none());
-    menu.addItem (static_cast<int> (AreaOption::swapDown), "Swap Down", getNeighbour (focused, Id::bottom) != jam::UUID::none());
+    menu.addItem (map::CommandId::swapLeft, "Swap Left", getNeighbour (focused, Id::left) != jam::UUID::none());
+    menu.addItem (map::CommandId::swapRight, "Swap Right", getNeighbour (focused, Id::right) != jam::UUID::none());
+    menu.addItem (map::CommandId::swapUp, "Swap Up", getNeighbour (focused, Id::top) != jam::UUID::none());
+    menu.addItem (map::CommandId::swapDown, "Swap Down", getNeighbour (focused, Id::bottom) != jam::UUID::none());
 
     return menu;
-}
-
-void TabView::handleAreaOptionsResult (int result)
-{
-    static const jam::HashMap<int, juce::CommandID> areaOptions
-    {
-        { static_cast<int> (AreaOption::splitVertical), map::CommandId::splitVertical },
-        { static_cast<int> (AreaOption::splitHorizontal), map::CommandId::splitHorizontal },
-        { static_cast<int> (AreaOption::joinLeft), map::CommandId::joinLeft },
-        { static_cast<int> (AreaOption::joinRight), map::CommandId::joinRight },
-        { static_cast<int> (AreaOption::joinUp), map::CommandId::joinUp },
-        { static_cast<int> (AreaOption::joinDown), map::CommandId::joinDown },
-        { static_cast<int> (AreaOption::swapLeft), map::CommandId::swapLeft },
-        { static_cast<int> (AreaOption::swapRight), map::CommandId::swapRight },
-        { static_cast<int> (AreaOption::swapUp), map::CommandId::swapUp },
-        { static_cast<int> (AreaOption::swapDown), map::CommandId::swapDown }
-    };
-
-    const auto found { areaOptions.find (result) };
-
-    if (found != areaOptions.end())
-    {
-        const auto& [option, action] { *found };
-        commandManager->invokeDirectly (action, false);
-    }
 }

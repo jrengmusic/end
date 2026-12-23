@@ -2,19 +2,19 @@
 #include "ConfigDirectory.h"
 
 /**
-    @brief Shader source model — @c ConfigDirectory subclass that holds a
-           single shader tree (BACKGROUND or POST_PROCESSING) as its own @c state.
+    @brief Shader source model — @c ConfigDirectory subclass that is a
+           single shader tree (BACKGROUND or POST_PROCESSING).
 
-    The constructor adopts an empty @p treeType-rooted tree through
-    @c ConfigDirectory's ValueTree ctor. The tree stays empty until @c loadFromPath
+    The constructor gives an empty tree of the given type to the
+    @c ConfigDirectory base. The tree stays empty until @c loadFromPath
     reads the active shader project directory. An empty project is a valid
     initial state, not an error.
 
-    After construction, @c ConfigModel appends each instance's @c state directly
+    After construction, @c ConfigModel appends each instance directly
     under the GRAPHICS child. The two instances are siblings under GRAPHICS.
 
-    Load policy: @c saveToPath is a no-op (shader source is never seeded from
-    BinaryData). @c loadFromPath reads GLSL from disk into @c state.
+    @c loadFromPath reads GLSL from disk into this tree. No shader source comes from
+    BinaryData.
 
     @see ConfigDirectory
     @see ConfigModel
@@ -23,33 +23,33 @@ class ConfigShader : public ConfigDirectory
 {
 public:
     /** @brief Constructs with an empty shader tree of the given type.
-     *  @param treeType  Tree type identifier (jam::Format::toType (Id::background) or jam::Format::toType (Id::postProcessing)).
+     *  @param treeType  Tree type identifier (jam::Identifier::toType (Id::background) or jam::Identifier::toType (Id::postProcessing)).
      */
     explicit ConfigShader (jam::Identifier treeType);
 
     /** @brief Defaulted. The owning ConfigModel destroys this object. */
     ~ConfigShader() override = default;
 
-    /** @brief Reads the GLSL source of the active shader project into @c state.
+    /** @brief Reads the GLSL source of the active shader project into this tree.
      *
      *  Finds the shader directory through @c ConfigDirectory::Shaders::getPath.
-     *  Reads the first file with the slang manifest extension in that directory,
+     *  Reads the preset file that @c jam::VulkanShaderFormat::findPresetFile() returns for that directory,
      *  and parses it with @c jam::VulkanShaderPreset::parse(). The format is
-     *  @c jam::VulkanShaderFormat::slang when the parsed preset has passes. An
-     *  absent manifest, or one without passes, gives
-     *  @c jam::VulkanShaderFormat::shadertoy. @c jam::VulkanShaderFormat::load()
-     *  reads the directory in the resolved format. This method does not parse
+     *  @c jam::VulkanShaderFormat::Format::slang when the parsed preset has passes. An
+     *  absent preset file, or one without passes, gives
+     *  @c jam::VulkanShaderFormat::Format::shadertoy. @c jam::VulkanShaderFormat::load()
+     *  reads the directory in that format. This method does not parse
      *  the sources itself.
      *
-     *  Overlays the loaded tree on @c state with @c setValuesFrom. Stamps
-     *  @c Id::shaderFormat with the resolved format, and @c Id::path with the
-     *  full path of the directory, on @c state. Sends a property change for
-     *  @c jam::Format::toType (Id::graphics).
+     *  Overlays the loaded tree on this tree with @c setValuesFrom. Writes
+     *  the format to @c Id::shaderFormat, and the full path of the directory
+     *  to @c Id::path, on this tree. Sends a property change for
+     *  @c jam::Identifier::toType (Id::graphics).
      *
      *  @param path  Active shader project name from ConfigModel.
      *  @return      Always empty. This method reports no error.
      */
-    jam::String loadFromPath (const jam::PropertyValue& path) override;
+    jam::Strings loadFromPath (const jam::PropertyValue& path) override;
 
 private:
     //==========================================================================

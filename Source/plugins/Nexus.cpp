@@ -1,5 +1,5 @@
 #include "plugins/Nexus.h"
-#if JUCE_MAC
+#if JAM_MAC
 #include <AudioToolbox/AudioToolbox.h>
 #endif
 
@@ -20,7 +20,7 @@ static bool (* const keyPressedCallback) (const jam::KeyPress&) { [] (const jam:
     return jam::SharedInstance<jam::CommandManager>::getInstance()->invokeKey (key, state, true);
 } };
 
-static void (* const mouseEventCallback) (juce::Point<float>, jam::ModifierKeys, juce::Time) { [] (juce::Point<float> position, jam::ModifierKeys modifiers, juce::Time time)
+static void (* const mouseEventCallback) (jam::Point<float>, jam::ModifierKeys, jam::Time) { [] (jam::Point<float> position, jam::ModifierKeys modifiers, jam::Time time)
 {
     auto& desktop { jam::Desktop::getInstance() };
     auto* componentAtPosition { desktop.findComponentAt (position.roundToInt()) };
@@ -33,35 +33,38 @@ static void (* const mouseEventCallback) (juce::Point<float>, jam::ModifierKeys,
 } };
 
 #if JAM_USING_PROFILER
-static void (*promptPaintedCallback)()
+static void (* const promptPaintedCallback)()
 {
     []
     {
         Nexus::getInstance()->onPromptPainted();
     }
 };
-static void (*manifestFileGetter) (char*, size_t)
+
+static void (* const manifestFileGetter) (char*, size_t)
 {
     [] (char* hostFile, size_t numBytes)
     {
-        Nexus::getManifestFile().getFullPathName().copyToUTF8 (hostFile, numBytes);
+        std::snprintf (hostFile, numBytes, "%s", Nexus::getManifestFile().getFullPathName().c_str());
     }
 };
 #endif
 
-static int (*serverPortGetter)()
+static int (* const serverPortGetter)()
 {
     []
     {
         return Nexus::getInstance()->getServerPort();
     }
 };
+
 Nexus::Nexus()
     : jam::Thread (ProjectInfo::projectName),
       server (model.getProperties())
 {
     registerExtensions();
 
+    static constexpr int anyPort { 0 };
     const bool isListening { server.beginWaitingForSocket (anyPort, jam::PropertiesConnection::loopbackAddress) };
     jam::ignoreUnused (isListening);
     EXPECT (isListening);
@@ -81,16 +84,13 @@ Nexus::Nexus()
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::nexusDeviceTypes };
 #endif
-        deviceManager.getAvailableDeviceTypes();
+        jam::ignoreUnused (deviceManager.getAvailableDeviceTypes());
     }
 
-    player.setProcessor (&graph);
-    audioInputId = graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (
-        juce::AudioProcessorGraph::AudioGraphIOProcessor::audioInputNode))->nodeID;
-    audioOutputId = graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (
-        juce::AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode))->nodeID;
-    midiInputId = graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (
-        juce::AudioProcessorGraph::AudioGraphIOProcessor::midiInputNode))->nodeID;
+    player.setProcessor (graph);
+    audioInputId = graph.addNode (std::make_unique<jam::AudioGraphIOProcessor> (jam::AudioGraphIOProcessor::IODeviceType::audioInputNode))->nodeID;
+    audioOutputId = graph.addNode (std::make_unique<jam::AudioGraphIOProcessor> (jam::AudioGraphIOProcessor::IODeviceType::audioOutputNode))->nodeID;
+    midiInputId = graph.addNode (std::make_unique<jam::AudioGraphIOProcessor> (jam::AudioGraphIOProcessor::IODeviceType::midiInputNode))->nodeID;
 
     {
 #if JAM_USING_PROFILER
@@ -104,14 +104,17 @@ Nexus::Nexus()
 
 void Nexus::run()
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     const jam::ScopedComInitialiser comInitialiser;
 #endif
     {
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::nexusAudioDevice };
 #endif
-        deviceManager.initialiseWithDefaultDevices (2, 2);
+        const auto error { deviceManager.initialiseWithDefaultDevices (jam::AudioProcessor::defaultNumChannels, jam::AudioProcessor::defaultNumChannels) };
+
+        if (error.isNotEmpty())
+            model.setMessage (jam::Strings::getView (error));
     }
 
     triggerAsyncUpdate();
@@ -119,7 +122,7 @@ void Nexus::run()
 
 void Nexus::handleAsyncUpdate()
 {
-    deviceManager.addAudioCallback (&player);
+    deviceManager.addAudioCallback (player);
 }
 
 void Nexus::registerExtensions()
@@ -137,45 +140,51 @@ void Nexus::registerExtensions()
 
 void Nexus::addFormats()
 {
-    juce::addDefaultFormatsToManager (formatManager);
-    formatManager.addFormat (std::make_unique<jam::ClapPluginFormat> (
-        extensions,
+    for (const auto& [serviceID, serviceTable] : extensions)
+        formatManager.setHostService (serviceID, serviceTable);
+
+    formatManager.addFormat (std::make_unique<jam::ClapPluginFormat> (jam::ClapPluginInstance::HostIdentity {
         jam::String { ProjectInfo::projectName },
         jam::String { ProjectInfo::companyName },
-        jam::String { hostUrl },
-        jam::String { ProjectInfo::versionString },
-        jam::String { ConfigDirectory::Config::getPath (jam::Strings::getView (Id::plugins)).getFullPathName() }));
+        jam::String { ProjectInfo::productWebsite },
+        jam::String { ProjectInfo::versionString } }));
+    formatManager.addFormat (std::make_unique<jam::VSTPluginFormat>());
+    formatManager.addFormat (std::make_unique<jam::VST3PluginFormat>());
+#if JAM_MAC
+    formatManager.addFormat (std::make_unique<jam::AudioUnitPluginFormat>());
+#endif
 }
 
 void Nexus::registerEVE()
 {
     const auto eve { getOrCreatePlugin() };
 
-    if (auto* format { Session::getPluginFormat (formatManager, eve) }; format != nullptr)
+    if (eve.exists())
     {
-        juce::PluginDescription description {};
-        description.pluginFormatName = format->getName();
-        description.fileOrIdentifier = eve.getFullPathName();
-        description.lastFileModTime = eve.getLastModificationTime();
-        knownPluginList.addType (description);
-    }
+        addPluginModule (eve);
 
-#if JUCE_MAC
-    if (eve.hasFileExtension (files::audioUnitExtension.toString().toJuceString()))
-        registerAudioUnit (addBundle (eve));
+#if JAM_MAC
+        if (eve.hasFileExtension (files::audioUnitExtension.toStringView()))
+            registerAudioUnit (addBundle (eve));
 #endif
+    }
 }
 
-void Nexus::addPluginModule (const juce::File& file)
+void Nexus::addPluginModule (const jam::File& file)
 {
-    if (pluginModules.addIfNotAlreadyThere (jam::Strings::getView (file.getFullPathName())))
+    if (pluginModules.addIfNotAlreadyThere (file.getFullPathName()))
     {
-#if JUCE_MAC
-        addBundle (file);
+#if JAM_MAC
+        [[maybe_unused]] const bool isLoaded { CFBundleLoadExecutable (addBundle (file)) != 0 };
+        EXPECT (isLoaded);
 #endif
 
-#if JUCE_WINDOWS
-        libraries.add (std::make_unique<juce::DynamicLibrary> (file.getFullPathName()));
+#if JAM_WINDOWS
+        const auto executable { jam::AudioPluginFormat::getPluginExecutableFile (file) };
+        auto library { std::make_unique<jam::DynamicLibrary> (jam::Strings::getView (executable.getFullPathName())) };
+        [[maybe_unused]] const bool isLoaded { library->isOpen() };
+        EXPECT (isLoaded);
+        libraries.add (std::move (library));
 #endif
     }
 }
@@ -183,8 +192,8 @@ void Nexus::addPluginModule (const juce::File& file)
 Nexus::~Nexus()
 {
     stopThread (-1);
-    deviceManager.removeAudioCallback (&player);
-    player.setProcessor (nullptr);
+    deviceManager.removeAudioCallback (player);
+    player.clearProcessor();
 }
 
 Session& Nexus::createSession()
@@ -193,16 +202,25 @@ Session& Nexus::createSession()
     jam::Properties row { jam::Identifier::toType (Id::session) };
     row.setProperty (Id::uuid, jam::PropertyValue { sessionUuid.value }, nullptr);
 
+    auto& session { addSession (row) };
+    auto sessionsTree { model.getProperties().getChildWithName (jam::Identifier::toType (Id::sessions)) };
+
+    sessionsTree.appendChild (session.getProperties(), nullptr);
+
+    if (jam::UUID { jam::PropertyConvert::toInt64 (sessionsTree.getProperty (Id::focusedSession)) } == jam::UUID::none())
+        sessionsTree.setProperty (Id::focusedSession, jam::PropertyValue { sessionUuid.value }, nullptr);
+
+    return session;
+}
+
+Session& Nexus::addSession (jam::Properties row)
+{
+    const jam::UUID sessionUuid { jam::PropertyConvert::toInt64 (row.getProperty (Id::uuid)) };
     auto sessionsTree { model.getProperties().getChildWithName (jam::Identifier::toType (Id::sessions)) };
     auto [entry, inserted] {
         sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, sessionsTree, graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList)) };
     EXPECT (inserted);
     auto& [key, session] { *entry };
-
-    sessionsTree.appendChild (session->getProperties(), nullptr);
-
-    if (jam::UUID { jam::PropertyConvert::toInt64 (sessionsTree.getProperty (Id::focusedSession)) } == jam::UUID::none())
-        sessionsTree.setProperty (Id::focusedSession, jam::PropertyValue { sessionUuid.value }, nullptr);
 
     return *session;
 }
@@ -244,10 +262,7 @@ void Nexus::setSessionsState (jam::Properties saved)
             auto row { saved.getChild (0) };
             saved.removeChild (0, nullptr);
             sessionsTree.appendChild (row, nullptr);
-
-            const jam::UUID sessionUuid { jam::PropertyConvert::toInt64 (row.getProperty (Id::uuid)) };
-            const auto [entry, inserted] { sessions.try_emplace (sessionUuid, std::make_unique<Session> (row, model, sessionsTree, graph, audioInputId, audioOutputId, midiInputId, formatManager, knownPluginList)) };
-            EXPECT (inserted);
+            addSession (row);
         }
 
         sessionsTree.setProperty (Id::cwd, saved.getProperty (Id::cwd), nullptr);
@@ -257,7 +272,7 @@ void Nexus::setSessionsState (jam::Properties saved)
 
 const void* Nexus::getExtension (const char* id) const
 {
-    if (auto found { extensions.find (std::string_view { id }) }; found != extensions.end())
+    if (auto found { extensions.find (jam::Identifier { std::string_view { id } }) }; found != extensions.end())
     {
         const auto& [key, extension] { *found };
         return extension;
@@ -272,62 +287,62 @@ int Nexus::getServerPort() const noexcept
 }
 
 #if JAM_USING_PROFILER
-juce::File Nexus::getManifestFile()
+jam::File Nexus::getManifestFile()
 {
-    return juce::File::getCurrentWorkingDirectory().getChildFile (juce::JUCEApplicationBase::getCommandLineParameterArray().getReference (0));
+    return jam::File::getCurrentWorkingDirectory().getChildFile (jam::ApplicationBase::getCommandLineParameterArray().at (0));
 }
 #endif
 
-juce::File Nexus::getOrCreatePlugin (const char* resourceName, const juce::File& pluginsDirectory, bool isOffloaded)
+jam::File Nexus::getOrCreatePlugin (const char* resourceName, const jam::File& pluginsDirectory, bool isOffloaded)
 {
     int resourceSize { 0 };
     const char* resourceData { BinaryData::getNamedResource (resourceName, resourceSize) };
-    juce::MemoryInputStream stream { resourceData, static_cast<size_t> (resourceSize), false };
-    juce::ZipFile zip { stream };
-    const auto plugin { pluginsDirectory.getChildFile (zip.getEntry (0)->filename) };
+    jam::ZipFile zip { std::make_unique<jam::MemoryInputStream> (resourceData, static_cast<size_t> (resourceSize)) };
+    EXPECT (zip.getStatus().wasOk());
 
-    if (isOffloaded and plugin.exists())
-        return plugin;
+    if (const auto* entry { zip.getEntry (0) })
+    {
+        const auto plugin { pluginsDirectory.getChildFile (entry->filename) };
 
-    const auto unpacked { zip.uncompressTo (pluginsDirectory, true) };
-    EXPECT (unpacked.wasOk());
+        if (isOffloaded and plugin.exists())
+            return plugin;
 
-    return unpacked.wasOk() ? plugin : juce::File {};
+        const auto unpacked { zip.uncompressTo (pluginsDirectory, true) };
+        EXPECT (unpacked.wasOk());
+
+        return unpacked.wasOk() ? plugin : jam::File {};
+    }
+
+    return jam::File {};
 }
 
-juce::File Nexus::getOrCreatePlugin()
+jam::File Nexus::getOrCreatePlugin()
 {
     static const jam::String pluginsHash { CAST_PLUGINS_HASH };
 
     const auto pluginsDirectory { jam::File::getOrCreateDirectory (ConfigDirectory::Config::path, jam::Strings::getView (Id::plugins)) };
-    const auto stamp { pluginsDirectory.getChildFile (files::pluginsStamp.toString().toJuceString()) };
-    const auto isOffloaded { jam::String { stamp.loadFileAsString() }.compare (pluginsHash) == 0 };
-    juce::File plugin;
+    const auto stamp { pluginsDirectory.getChildFile (files::pluginsStamp.toStringView()) };
+    const auto isOffloaded { stamp.loadFileAsString().compare (pluginsHash) == 0 };
+    jam::File plugin;
 
     for (int resourceIndex { 0 }; resourceIndex < BinaryData::namedResourceListSize; ++resourceIndex)
     {
         const char* resourceName { BinaryData::namedResourceList[resourceIndex] };
 
-        if (juce::File::createFileWithoutCheckingPath (BinaryData::getNamedResourceOriginalFilename (resourceName)).hasFileExtension (files::archiveExtension.toString().toJuceString()))
+        if (jam::File::createFileWithoutCheckingPath (BinaryData::getNamedResourceOriginalFilename (resourceName)).hasFileExtension (files::archiveExtension.toStringView()))
             plugin = getOrCreatePlugin (resourceName, pluginsDirectory, isOffloaded);
     }
 
     if (not isOffloaded and plugin.exists())
     {
-        [[maybe_unused]] const bool isStamped { stamp.replaceWithText (pluginsHash.toJuceString()) };
+        [[maybe_unused]] const bool isStamped { stamp.replaceWithText (pluginsHash).wasOk() };
         EXPECT (isStamped);
     }
 
     return plugin;
 }
 
-#if JUCE_MAC
-static OSType getOSType (CFDictionaryRef entry, CFStringRef key)
-{
-    return juce::ByteOrder::bigEndianInt (
-        juce::String::fromCFString (static_cast<CFStringRef> (CFDictionaryGetValue (entry, key))).toRawUTF8());
-}
-
+#if JAM_MAC
 static void registerAudioComponent (CFBundleRef bundle, CFDictionaryRef entry)
 {
     const auto factoryName { static_cast<CFStringRef> (CFDictionaryGetValue (entry, CFSTR ("factoryFunction"))) };
@@ -335,33 +350,27 @@ static void registerAudioComponent (CFBundleRef bundle, CFDictionaryRef entry)
         CFBundleGetFunctionPointerForName (bundle, factoryName)) };
     EXPECT (factory != nullptr);
 
-    const AudioComponentDescription description {
-        getOSType (entry, CFSTR ("type")),
-        getOSType (entry, CFSTR ("subtype")),
-        getOSType (entry, CFSTR ("manufacturer")),
-        0,
-        0 };
-    const auto name { static_cast<CFStringRef> (CFDictionaryGetValue (entry, CFSTR ("name"))) };
-    UInt32 version { 0 };
-    CFNumberGetValue (static_cast<CFNumberRef> (CFDictionaryGetValue (entry, CFSTR ("version"))),
-                      kCFNumberSInt32Type,
-                      &version);
+    const auto description { jam::AudioUnitPluginFormat::getComponentDescription (entry) };
+    EXPECT (description.has_value());
 
-    AudioComponentRegister (&description, name, version, factory);
+    if (description.has_value())
+    {
+        const auto name { static_cast<CFStringRef> (CFDictionaryGetValue (entry, CFSTR ("name"))) };
+        UInt32 version { 0 };
+        CFNumberGetValue (static_cast<CFNumberRef> (CFDictionaryGetValue (entry, CFSTR ("version"))),
+                          kCFNumberSInt32Type,
+                          &version);
+
+        AudioComponentRegister (&*description, name, version, factory);
+    }
 }
 
-CFBundleRef Nexus::addBundle (const juce::File& pluginFile)
+CFBundleRef Nexus::addBundle (const jam::File& pluginFile)
 {
-    const std::unique_ptr<std::remove_pointer_t<CFURLRef>, decltype (&CFRelease)> url {
-        CFURLCreateFromFileSystemRepresentation (
-            kCFAllocatorDefault,
-            reinterpret_cast<const UInt8*> (pluginFile.getFullPathName().toRawUTF8()),
-            static_cast<CFIndex> (pluginFile.getFullPathName().getNumBytesAsUTF8()),
-            true),
-        CFRelease };
+    const auto url { jam::createUrl (pluginFile.getFullPathName(), true) };
     EXPECT (url != nullptr);
 
-    auto& bundle { bundles.emplace (CFBundleCreate (kCFAllocatorDefault, url.get()), CFRelease) };
+    auto& bundle { bundles.emplace (CFBundleCreate (kCFAllocatorDefault, url.get()), &CFRelease) };
     EXPECT (bundle != nullptr);
 
     return bundle.get();

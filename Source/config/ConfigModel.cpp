@@ -7,7 +7,9 @@ static jam::Properties getConfigTree (const jam::ConfigDocument& document)
 
 static const jam::ConfigDocument& getDefaultDocument (std::string_view fileName)
 {
-    return *jam::ConfigDocument::getOrCreate (jam::Identifier { fileName });
+    const auto* defaultDocument { jam::ConfigDocument::getOrCreate (jam::Identifier { fileName }) };
+    EXPECT (defaultDocument != nullptr);
+    return *defaultDocument;
 }
 
 static jam::Properties getDefaultConfig()
@@ -47,11 +49,11 @@ jam::PropertyValue ConfigModel::getRowValue (const jam::Identifier& type, const 
 
 void ConfigModel::saveToPath()
 {
-    jam::File::getOrCreateDirectory (
-        ConfigDirectory::Config::path.getParentDirectory(), jam::Strings::getView (ConfigDirectory::Config::path.getFileName()));
+    [[maybe_unused]] const auto dirResult { ConfigDirectory::Config::path.createDirectory() };
+    EXPECT (dirResult.wasOk());
 }
 
-jam::String ConfigModel::loadResources (const jam::Properties& config)
+jam::Strings ConfigModel::loadResources (const jam::Properties& config)
 {
     const auto getConfigValue { [&config] (const jam::Identifier& tableType, const jam::Identifier& rowType)
     {
@@ -61,9 +63,9 @@ jam::String ConfigModel::loadResources (const jam::Properties& config)
 
     theme.saveToPath (themeName);
 
-    jam::String errors { theme.loadFromPath (themeName) };
-    errors.append (background.loadFromPath (getConfigValue (jam::Identifier::toType (Id::graphics), jam::Identifier::toType (Id::background))));
-    errors.append (postProcessing.loadFromPath (getConfigValue (jam::Identifier::toType (Id::graphics), jam::Identifier::toType (Id::postProcessing))));
+    jam::Strings errors (theme.loadFromPath (themeName));
+    errors.addArray (background.loadFromPath (getConfigValue (jam::Identifier::toType (Id::graphics), jam::Identifier::toType (Id::background))));
+    errors.addArray (postProcessing.loadFromPath (getConfigValue (jam::Identifier::toType (Id::graphics), jam::Identifier::toType (Id::postProcessing))));
 
     return errors;
 }
@@ -78,18 +80,18 @@ void ConfigModel::loadFromPath()
     }
 
     jam::Properties disk { jam::Identifier::toType (Id::config) };
-    jam::String errors {};
+    jam::Strings errors {};
     {
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::configTables };
 #endif
-        errors.append (ConfigDirectory::addFileTables (disk,
-            *map::FileConfig::getInstance(),
-            ConfigDirectory::Config::getName,
-            [] (std::string_view fileName) { return ConfigDirectory::Config::getPath (fileName); },
-            getDefaultDocument,
-            [] (std::string_view fileName) { return BinaryData::getString (jam::String { fileName }); },
-            getConfigTree));
+        errors.addArray (ConfigDirectory::addFileTables (disk,
+                                                         *map::FileConfig::getInstance(),
+                                                         ConfigDirectory::Config::getName,
+                                                         [] (std::string_view fileName) { return ConfigDirectory::Config::getPath (fileName); },
+                                                         getDefaultDocument,
+                                                         [] (std::string_view fileName) { return BinaryData::getString (jam::String { fileName }); },
+                                                         getConfigTree));
     }
 
     auto config { getDefaultConfig() };
@@ -100,14 +102,14 @@ void ConfigModel::loadFromPath()
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::configResources };
 #endif
-        errors.append (loadResources (config));
+        errors.addArray (loadResources (config));
     }
 
     jam::Properties::setValuesFrom (*this, config);
 
     const jam::String message { errors.isEmpty()
                                     ? jam::PropertyConvert::toString (getRowValue (jam::Identifier::toType (Id::display), Id::successMessage))
-                                    : errors };
+                                    : errors.joinIntoString (jam::String::charToString (Chars::newline)) };
     appModel.setMessage (message);
 }
 
@@ -115,10 +117,18 @@ jam::Identifier ConfigModel::getEventKey (const Events& events,
                                            const jam::Properties& tree,
                                            const jam::Identifier& property)
 {
-    const jam::Identifier typeKey { events.contains (property) ? property : jam::Identifier { tree.getType() } };
+    const jam::Identifier typeKey { events.contains (property) ? property : tree.getType() };
 
     if (events.contains (typeKey)) return typeKey;
-    return jam::Identifier { tree.getParent().getType() };
+    return tree.getParent().getType();
+}
+
+void ConfigModel::applyEvents (const Events& events, jam::Properties& tree, const jam::Identifier& property)
+{
+    const auto key { getEventKey (events, tree, property) };
+
+    if (events.contains (key))
+        events.get (key, tree);
 }
 
 void ConfigModel::startWatcher()
@@ -128,7 +138,7 @@ void ConfigModel::startWatcher()
     watcher.addListener (this);
 }
 
-void ConfigModel::fileChanged (const juce::File& file, jam::File::Watcher::Event)
+void ConfigModel::fileChanged (const jam::File& file, jam::FileWatcher::Event)
 {
     if (file.hasFileExtension (Extensions::md) or file.hasFileExtension (Extensions::svg))
         loadFromPath();

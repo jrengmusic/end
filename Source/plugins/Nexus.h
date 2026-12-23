@@ -1,6 +1,6 @@
 #pragma once
-#include <JuceHeader.h>
-#if JUCE_MAC
+#include <jam.h>
+#if JAM_MAC
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 #include "plugins/Session.h"
@@ -21,16 +21,17 @@ class Nexus : public jam::Instance<Nexus>,
 {
 public:
     /**
-     * @brief Registers the host extensions, builds the model, the plugin formats and the audio graph,
-     *        then lists the plugin bundle of the binary data when a plugin format reads it.
+     * @brief Registers the host extensions, starts the server, builds the window row, the sessions row, the plugin formats and
+     *        the audio graph, then holds the module of the EVE bundle.
      *
      * The constructor calls registerEVE(). That call gets the plugin bundle from getOrCreatePlugin(), which unpacks
      * the embedded archive when the plugins stamp is stale or the bundle is absent. On macOS, registerEVE() registers
-     * the bundle as an Audio Unit component when the bundle file has the Audio Unit extension.
+     * the bundle as an Audio Unit component when the bundle file has the Audio Unit extension. The constructor then starts
+     * the thread that opens the audio devices.
      */
     Nexus();
 
-    /** @brief Removes the audio callback and clears the processor of the player. */
+    /** @brief Stops the thread, removes the audio callback and clears the processor of the player. */
     ~Nexus();
 
     /**
@@ -51,9 +52,9 @@ public:
     Session& getSession (jam::UUID sessionUuid) const;
 
     /**
-     * @brief Returns the focused session, which the `focusedSession` parameter names.
+     * @brief Returns the focused session, which the `focusedSession` property of the sessions row names.
      *
-     * The call asserts that the parameter is not zero. The parameter is zero until the first session is created.
+     * The call asserts that the property is not UUID::none(). It is UUID::none() until the first session is created.
      *
      * @return The focused session.
      */
@@ -68,6 +69,14 @@ public:
      */
     jam::Properties getSessionsState() const;
 
+    /**
+     * @brief Restores the sessions of a saved sessions row.
+     *
+     * The call moves each saved session row under the sessions row of the model and adds its Session through addSession().
+     * It then writes the cwd and the focused session of the saved row.
+     *
+     * @param saved  Sessions row that getSessionsState() returned in an earlier run.
+     */
     void setSessionsState (jam::Properties saved);
 
     /**
@@ -90,12 +99,12 @@ public:
      * @brief Holds the bundle or the library of an ENAX plugin module for the lifetime of Nexus, once per file.
      *
      * A file that pluginModules already lists is ignored. On macOS, the bundle is created and held in bundles.
-     * On Windows, the library is opened and held in libraries. EditorView calls this when the plugin of an
-     * ENAX pane loads.
+     * On Windows, the library is opened and held in libraries. A debug build asserts when the module does not load.
+     * registerEVE() calls this for the EVE bundle, and EditorView calls it before it creates the editor of a pane.
      *
      * @param file  Plugin module file.
      */
-    void addPluginModule (const juce::File& file);
+    void addPluginModule (const jam::File& file);
 
     /**
      * @brief Unpacks the embedded plugin archive when needed, then returns the plugin bundle that the archive carries.
@@ -109,14 +118,14 @@ public:
      * @return The plugin bundle in the plugins folder of the config, or an empty file when the unpack fails or the
      *         binary data embeds no archive.
      */
-    juce::File getOrCreatePlugin();
+    jam::File getOrCreatePlugin();
 
 #if JAM_USING_PROFILER
     /**
      * @brief Returns the command-line file of the process, resolved against the working folder.
      * @return The file that the first command-line argument names.
      */
-    static juce::File getManifestFile();
+    static jam::File getManifestFile();
 
     /** @brief Callback that the prompt-painted extension invokes when the profiler prompt is painted. ENDView sets it. */
     jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void()> onPromptPainted;
@@ -127,6 +136,7 @@ private:
      * @brief Opens the default audio devices with two inputs and two outputs, then triggers the async update.
      *
      * The call runs on the thread that the constructor starts. On Windows, it initialises COM for that thread before it opens the devices.
+     * When the devices do not open, the call writes the error to the overlay message of the model.
      */
     void run() override;
 
@@ -149,9 +159,9 @@ private:
      * @param isOffloaded        True when the plugins stamp matches the plugin hash.
      * @return The bundle in pluginsDirectory, or an empty file when the unpack fails.
      */
-    static juce::File getOrCreatePlugin (const char* resourceName, const juce::File& pluginsDirectory, bool isOffloaded);
+    static jam::File getOrCreatePlugin (const char* resourceName, const jam::File& pluginsDirectory, bool isOffloaded);
 
-#if JUCE_MAC
+#if JAM_MAC
     /**
      * @brief Registers each audio component that the bundle of an Audio Unit component declares.
      * @param bundle  Bundle of the component. The bundle is owned by `bundles`.
@@ -166,7 +176,7 @@ private:
      * @param pluginFile  Plugin bundle file.
      * @return The bundle, owned by bundles.
      */
-    CFBundleRef addBundle (const juce::File& pluginFile);
+    CFBundleRef addBundle (const jam::File& pluginFile);
 #endif
 
     /**
@@ -178,65 +188,67 @@ private:
     void registerExtensions();
 
     /**
-     * @brief Adds the default JUCE plugin formats and the CLAP format to the format manager.
+     * @brief Gives the extensions to the format manager as host services, then adds the CLAP, VST2 and VST3 formats and,
+     *        on macOS, the Audio Unit format.
      *
-     * The CLAP format receives the extensions, the product name, the company name, the host URL, the version
-     * and the plugins folder of the config.
+     * The CLAP format receives the product name, the company name, the product website and the version of END as its host identity.
      */
     void addFormats();
 
     /**
-     * @brief Adds the EVE plugin description to the known plugin list, when the plugin formats read the EVE file.
+     * @brief Holds the module of the EVE bundle that getOrCreatePlugin() returns, when that bundle exists.
      *
-     * The description carries the modification time of the EVE file. On macOS, an EVE bundle with the Audio Unit
-     * extension is also registered as an audio component.
+     * On macOS, an EVE bundle with the Audio Unit extension is also registered as an audio component.
      */
     void registerEVE();
 
-    /** @brief Website of the product. The CLAP format receives it as the host URL. */
-    static constexpr const char* hostUrl { ProjectInfo::productWebsite };
+    /**
+     * @brief Creates the Session of a session row and holds it by the Id::uuid of the row.
+     *
+     * @param row  Session row. No Session holds its Id::uuid yet.
+     * @return The new session.
+     */
+    Session& addSession (jam::Properties row);
 
-    static constexpr int anyPort { 0 };
-
-#if JUCE_MAC
+#if JAM_MAC
     /**
      * @brief Bundles of the registered Audio Unit components and of the ENAX plugin modules.
      *
      * The bundles stay alive as long as Nexus exists. Each is released with CFRelease.
      */
-    jam::Array<std::unique_ptr<std::remove_pointer_t<CFBundleRef>, decltype (&CFRelease)>> bundles;
+    jam::Array<jam::CfPtr<CFBundleRef>> bundles;
 #endif
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     /** @brief Libraries of the ENAX plugin modules, opened by addPluginModule() and held for the lifetime of Nexus. */
-    jam::Owner<juce::DynamicLibrary> libraries;
+    jam::Owner<jam::DynamicLibrary> libraries;
 #endif
 
     /** @brief Paths of the ENAX plugin modules that addPluginModule() has taken. Each path is held once. */
     jam::Strings pluginModules;
 
-    /** @brief Model that holds the window row and the sessions tree. The sessions tree holds the focusedSession parameter. */
+    /** @brief Model that holds the window row and the sessions row. The sessions row holds the focusedSession property. */
     ENDModel& model { *ENDModel::getInstance() };
 
     /** @brief Host extensions keyed by identifier. Each value points to the callback or getter that the host reads. */
-    jam::HashMap<jam::String, const void*> extensions;
+    jam::AudioPluginInstance::HostServiceTable extensions;
 
-    /** @brief Plugin formats: the default JUCE formats and the CLAP format. */
-    juce::AudioPluginFormatManager formatManager;
-    /** @brief Known plugin list. Each session scans its plugin file into it, and registerEVE() lists the EVE plugin in it at construction. */
-    juce::KnownPluginList knownPluginList;
+    /** @brief Plugin formats that addFormats() adds. */
+    jam::AudioPluginFormatManager formatManager;
+    /** @brief Known plugin list. Session::loadPlugin() scans each plugin file into it. */
+    jam::KnownPluginList knownPluginList;
     /** @brief Audio graph that holds the input and output processors and every hosted plugin. */
-    juce::AudioProcessorGraph graph;
+    jam::AudioProcessorGraph graph;
     /** @brief Identity of the audio input processor in the graph. */
-    juce::AudioProcessorGraph::NodeID audioInputId;
+    jam::AudioProcessorGraph::NodeID audioInputId;
     /** @brief Identity of the audio output processor in the graph. */
-    juce::AudioProcessorGraph::NodeID audioOutputId;
+    jam::AudioProcessorGraph::NodeID audioOutputId;
     /** @brief Identity of the MIDI input processor in the graph. */
-    juce::AudioProcessorGraph::NodeID midiInputId;
+    jam::AudioProcessorGraph::NodeID midiInputId;
     /** @brief Audio callback that plays the graph on the device. */
-    juce::AudioProcessorPlayer player;
+    jam::AudioProcessorPlayer player;
     /** @brief Audio device manager. It opens the default devices with two inputs and two outputs. */
-    juce::AudioDeviceManager deviceManager;
+    jam::AudioDeviceManager deviceManager;
 
     /**
      * @brief Sessions keyed by identity. Each session is owned here.
@@ -255,5 +267,5 @@ private:
     jam::PropertiesServer server;
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Nexus)
+    JAM_DECLARE_NON_COPYABLE (Nexus)
 };

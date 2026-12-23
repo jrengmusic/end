@@ -91,10 +91,9 @@ void SessionView::propertyChanged (jam::Properties& tree, const jam::Identifier&
 {
     jam::TabbedComponent::propertyChanged (tree, property);
 
-    const jam::Identifier propertyId { property };
-    const auto isFocusOrName { (propertyId == Id::name or propertyId == Id::focusedPane)
+    const auto isFocusOrName { (property == Id::name or property == Id::focusedPane)
                                and (tree.hasType (jam::Identifier::toType (Id::tab)) or tree.hasType (jam::Identifier::toType (Id::pane))) };
-    const auto isTerminalTitle { (propertyId == Id::title or propertyId == Id::foregroundProcess or propertyId == Id::cwd)
+    const auto isTerminalTitle { (property == Id::title or property == Id::foregroundProcess or property == Id::cwd)
                                  and tree.hasType (jam::Identifier::toType (Id::terminal)) };
 
     if (isFocusOrName or isTerminalTitle)
@@ -130,8 +129,8 @@ jam::String SessionView::getTabName (const jam::Properties& tabState) const
                     return paneTitle;
             }
 
-            const juce::URL cwd { jam::PropertyConvert::toString (terminal.getProperty (Id::cwd)).toJuceString() };
-            const jam::String directoryName { cwd.isLocalFile() ? jam::String { cwd.getLocalFile().getFileName() } : jam::String {} };
+            const jam::URL cwd { jam::PropertyConvert::toString (terminal.getProperty (Id::cwd)) };
+            const jam::String directoryName { cwd.isLocalFile() ? cwd.getLocalFile().getFileName() : jam::String {} };
 
             if (directoryName.isNotEmpty())
                 return directoryName;

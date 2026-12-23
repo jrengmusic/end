@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "generated/Generated.h"
 #include "end/ENDModel.h"
 #include "ConfigDirectory.h"
@@ -8,56 +8,57 @@
 
 //==============================================================================
 /**
-    @brief END's root configuration model — owns the live CONFIG ValueTree and
+    @brief END's root configuration model — owns the live CONFIG tree and
            drives the ConfigTheme and ConfigShader sub-models.
 
     @par Build-in-ctor composition
     getDefaultConfig() builds a fresh tree on each call, through ConfigDirectory::addDefaultTables.
     The callback of getDefaultConfig reads each default document from @c jam::ConfigDocument::getOrCreate, which stores
     each valid document by name. A document that fails to parse is not stored, so the next call parses it again.
-    @c theme is a member object whose constructor adopts the THEMES subtree of getDefaultThemes().
+    @c theme is a member object whose constructor takes the THEMES tree of getDefaultThemes().
     @c background (BACKGROUND) and @c postProcessing (POST_PROCESSING) are member objects whose
-    constructors adopt an empty tree of their own type; their content is read by @c loadFromPath().
-    @c ConfigModel's init-list adopts the CONFIG tree of getDefaultConfig() through @c jam::Model's
-    ValueTree ctor. The constructor body then appends the @c theme (THEMES) subtree to the CONFIG tree,
-    and the @c background and @c postProcessing subtrees to the GRAPHICS child.
+    constructors take an empty tree of their own type; their content is read by @c loadFromPath().
+    The init-list of @c ConfigModel gives the CONFIG tree of getDefaultConfig() to the @c jam::Properties base.
+    The constructor body then appends the @c theme (THEMES) tree to the CONFIG tree,
+    and the @c background and @c postProcessing trees to the GRAPHICS child.
 
     @par Construction order
-    @c jam::Model base runs first (adopting the CONFIG tree). @c theme,
+    The @c jam::Properties base runs first (with the CONFIG tree). The @c theme,
     @c background, and @c postProcessing members are constructed before the body
-    executes. The body attaches @c theme.state under CONFIG and both
-    @c background.state and @c postProcessing.state under GRAPHICS, each with a single
-    @c appendChild — all are single-rooted subtrees, so no unwrapping is needed.
+    executes. The body attaches @c theme under CONFIG and both
+    @c background and @c postProcessing under GRAPHICS, each with a single
+    @c appendChild — all are single-rooted trees, so no unwrapping is needed.
 
     @par Init (in constructor body)
     1. @c loadFromPath()   — calls @c saveToPath() first, which creates @c ConfigDirectory::Config::path. Then reads the
        root markdown files through @c ConfigDirectory::addFileTables and overlays via @c setValuesFrom.
-    2. @c startWatcher()   — installs @c jam::File::Watcher on @c ConfigDirectory::Config::path.
+    2. @c startWatcher()   — installs @c jam::FileWatcher on @c ConfigDirectory::Config::path.
 
-    @par Composition via jam::ConfigDocument and jam::Model::fromFiles
+    @par Composition via jam::ConfigDocument and jam::Properties::fromFiles
     @c jam::ConfigDocument::getOrCreate builds the default documents, memoized one per BinaryData name.
-    @c jam::ConfigDocument::parse builds the documents of the disk files. @c jam::Model::fromFiles builds
+    @c jam::ConfigDocument::parse builds the documents of the disk files. @c jam::Properties::fromFiles builds
     the FLEX child from SVG files. These are the SSOT builders.
-    Each bimap key of a markdown registry resolves to one markdown file. ConfigDirectory::addFileTables parses it through
+    Each bimap key of a markdown registry gives one markdown file. ConfigDirectory::addFileTables parses it through
     @c jam::ConfigDocument::getOrCreateFileDocument, which writes the default text when the file's version is older than
     the default's. The document must pass the row rules and the table rule of @c jam::ConfigValidator against its default
     document. When it passes, its tables are appended to the target tree. When it fails, its error is added to the errors.
-    @c jam::Model::fromFiles sets one raw-string property per map entry on a fresh @p rootTag tree,
+    @c jam::Properties::fromFiles sets one raw-string property per map entry on a fresh tree,
     key = stem, value = @c read(key). It does no parsing.
 
     @see ConfigDirectory
     @see ConfigTheme
     @see ConfigShader
-    @see jam::Model
+    @see jam::Properties
     @see jam::ConfigValidator
     @see ENDApplication
 */
 class ConfigModel
     : public jam::Properties
     , public jam::Instance<ConfigModel>
-    , public jam::File::Watcher::Listener
+    , public jam::FileWatcher::Listener
 {
 public:
+    /** @brief Callbacks for config changes, keyed by property, tree type, or parent tree type. Each callback receives the changed tree. */
     using Events = jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (jam::Properties&)>;
     //==========================================================================
     /**
@@ -71,12 +72,12 @@ public:
     ~ConfigModel() override = default;
 
     /**
-        @brief Reads each root markdown config file from disk and overlays @c state.
+        @brief Reads each root markdown config file from disk and overlays this tree.
 
         Calls saveToPath() first. Builds a CONFIG-rooted disk tree from the config files through addFileTables, and
         overlays it on the binary defaults of getDefaultConfig(). Calls loadResources() with the merged config. It loads
         the theme, the background shader and the post-processing shader, and collects their errors. Then overlays the
-        merged config on @c state with @c setValuesFrom.
+        merged config on this tree with @c setValuesFrom.
         Sets the message of ENDModel to the successMessage row of the display table when no error exists. Otherwise sets
         it to the collected errors.
     */
@@ -85,17 +86,27 @@ public:
     /**
         @brief Returns the value of one config row.
 
-        Reads the row child @c jam::Format::toType (name) of the table child @p type of this tree directly.
+        Reads the row child @c jam::Identifier::toType (name) of the table child @p type of this tree directly.
         The display appearance is read from the appearance row of the display table. When the row has a dark
-        cell and jam::StyleManager::isDark reports that appearance as dark, returns the dark cell. Otherwise
+        cell and jam::StyleSheet::isDark reports that appearance as dark, returns the dark cell. Otherwise
         returns the value cell. No assertion checks the table or the row.
 
-        @param type  The table type of the config file, as @c jam::Format::toType gives it.
-        @param name  The key of the row. This function applies @c jam::Format::toType to it to get the row child name.
+        @param type  The table type of the config file, as @c jam::Identifier::toType gives it.
+        @param name  The key of the row. This function applies @c jam::Identifier::toType to it to get the row child name.
         @return The value of the row.
     */
     jam::PropertyValue getRowValue (const jam::Identifier& type, const jam::Identifier& name) const noexcept;
 
+    /**
+        @brief Runs the callback whose key getEventKey() returns for the change. Does nothing when @p events has no such key.
+
+        @param events    Callbacks keyed by property name, tree type, or parent tree type.
+        @param tree      Tree whose property changed.
+        @param property  Property that changed.
+    */
+    static void applyEvents (const Events& events, jam::Properties& tree, const jam::Identifier& property);
+
+private:
     /**
         @brief Returns the key of the handler for a property change.
 
@@ -111,7 +122,6 @@ public:
                                          const jam::Properties& tree,
                                          const jam::Identifier& property);
 
-private:
     /** @brief Singleton application model. loadFromPath() sets its message. */
     ENDModel& appModel { *ENDModel::getInstance() };
 
@@ -137,7 +147,7 @@ private:
         @param config  Config tree that holds the display and graphics tables.
         @return        The errors of the three loads, joined in that order. Empty when no load fails.
     */
-    jam::String loadResources (const jam::Properties& config);
+    jam::Strings loadResources (const jam::Properties& config);
 
     /**
         @brief Installs @c watcher on @c ConfigDirectory::Config::path with @c coalesceMs
@@ -153,28 +163,28 @@ private:
         @param file   The file that changed.
         @param event  The change event type. Not read: every event type reloads.
     */
-    void fileChanged (const juce::File& file, jam::File::Watcher::Event event) override;
+    void fileChanged (const jam::File& file, jam::FileWatcher::Event event) override;
 
     /**
         @brief Watches @c ConfigDirectory::Config::path. fileChanged() reloads the config for
                @c Extensions::md and @c Extensions::svg files.
     */
-    jam::File::Watcher watcher;
+    jam::FileWatcher watcher;
 
     /** @brief Coalescing window in milliseconds for the filesystem watcher. */
     static constexpr int coalesceMs { 300 };
 
-    /** @brief Theme sub-model. Its state is the THEMES subtree under the CONFIG tree. */
+    /** @brief Theme sub-model. It is the THEMES child of the CONFIG tree. */
     ConfigTheme theme;
 
 public:
-    /** @brief BACKGROUND shader sub-model. Its state is a child of the GRAPHICS table. */
+    /** @brief BACKGROUND shader sub-model. It is a child of the GRAPHICS table. */
     ConfigShader background { jam::Identifier::toType (Id::background) };
 
-    /** @brief POST_PROCESSING shader sub-model. Its state is a child of the GRAPHICS table. */
+    /** @brief POST_PROCESSING shader sub-model. It is a child of the GRAPHICS table. */
     ConfigShader postProcessing { jam::Identifier::toType (Id::postProcessing) };
 
 private:
     //==========================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ConfigModel)
+    JAM_DECLARE_NON_COPYABLE (ConfigModel)
 };

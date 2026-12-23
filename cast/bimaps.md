@@ -61,7 +61,7 @@ consumer-side helpers derive the full filename. The default row is tabBar.
 @brief END command-id to command-name map.
 
 Maps each command-id ordinal to the command name a config `keys` row uses.
-The key is the juce::CommandID; the value is the row key.
+The key is the jam::CommandID; the value is the row key.
 ```
 
 +-------------------+-----------+---------------------+

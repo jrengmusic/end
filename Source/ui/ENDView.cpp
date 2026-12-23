@@ -16,7 +16,15 @@ ENDView::ENDView()
     addAndMakeVisible (background);
     addMouseListener (&background, true);
 
-    createAndAttachParameters();
+    const auto windowSize { config.getRowValue (jam::Identifier::toType (Id::display), Id::size) };
+    const auto* sizeItems { std::get_if<jam::Strings> (&windowSize) };
+    EXPECT (sizeItems != nullptr and sizeItems->size() >= 2);
+    const int width { sizeItems->at (0).getIntValue() };
+    const int height { sizeItems->at (1).getIntValue() };
+
+    messageOverlay.registerParameters (model);
+
+    setSize (width, height);
 
     config.addListener (this);
     model.getProperties().addListener (this);
@@ -29,27 +37,9 @@ ENDView::ENDView()
                 view->setMouseConfig();
 
                 view->addSessions();
-                view->commandManager->setKeyPresses (view->getKeys(), *view->editorMode);
+                view->commandManager->setKeyPresses (jam::TextEditor::getDefaultKeys(), view->config.getChildWithName (jam::Identifier::toType (Id::keys)), *view->editorMode);
             }
         });
-}
-
-jam::Properties ENDView::getKeys() const
-{
-    jam::Properties keys (config.getChildWithName (jam::Identifier::toType (Id::keys)).createCopy());
-    const auto defaultKeys (jam::TextEditor::getDefaultKeys());
-    const auto normalName { map::CommandId::getInstance()->get (map::CommandId::normal) };
-    const auto prefixName { map::CommandId::getInstance()->get (map::CommandId::prefix) };
-
-    for (int index { 0 }; index < defaultKeys.getNumChildren(); ++index)
-    {
-        const auto row { defaultKeys.getChild (index) };
-
-        if (not row.hasType (normalName) and not row.hasType (prefixName))
-            keys.appendChild (row.createCopy(), nullptr);
-    }
-
-    return keys;
 }
 
 ENDView::~ENDView()
@@ -61,8 +51,6 @@ ENDView::~ENDView()
 
 void ENDView::resized()
 {
-    setViewState (jam::Size<int16_t> (getWidth(), getHeight()));
-
     background.setBounds (getLocalBounds());
 
     if (auto* peer { getPeer() }; peer != nullptr)
@@ -85,25 +73,26 @@ bool ENDView::keyPressed (const jam::KeyPress& key, jam::Component*)
 
 void ENDView::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
-    const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
-
-    if (events.contains (key))
-        events.get (key, tree);
+    ConfigModel::applyEvents (events, tree, property);
 }
 
-juce::ApplicationCommandTarget* ENDView::getNextCommandTarget()
+jam::CommandTarget* ENDView::getNextCommandTarget()
 {
     return getActiveTabView();
 }
 
-void ENDView::getAllCommands (juce::Array<juce::CommandID>& commands)
+jam::Array<jam::CommandID> ENDView::getAllCommands() const
 {
+    jam::Array<jam::CommandID> commands {};
     jam::CommandManager::addCommands (commands, *commandId);
+    return commands;
 }
 
-void ENDView::getCommandInfo (juce::CommandID commandID, juce::ApplicationCommandInfo& result)
+jam::CommandInfo ENDView::getCommandInfo (jam::CommandID commandID) const
 {
+    jam::CommandInfo result { commandID };
     jam::CommandManager::setInfo (result, jam::Strings::getView (commandId->get (commandID).toString()));
+    return result;
 }
 
 bool ENDView::perform (const InvocationInfo& info)
@@ -114,26 +103,6 @@ bool ENDView::perform (const InvocationInfo& info)
         commands.get (info.commandID);
 
     return isPerformed;
-}
-
-void ENDView::createAndAttachParameters()
-{
-    const auto windowSize { config.getRowValue (jam::Identifier::toType (Id::display), Id::size) };
-    const auto* sizeItems { std::get_if<jam::Strings> (&windowSize) };
-    EXPECT (sizeItems != nullptr and sizeItems->size() >= 2);
-    const int width { sizeItems->at (0).getIntValue() };
-    const int height { sizeItems->at (1).getIntValue() };
-
-    getProperties().setProperty (Id::size, jam::PropertyValue { jam::Size<int16_t> (width, height).toInt() }, nullptr);
-
-    messageOverlay.registerParameters (model);
-
-    setSize (width, height);
-}
-
-void ENDView::setViewState (jam::Size<int16_t> size)
-{
-    getProperties().setProperty (Id::size, jam::PropertyValue { size.toInt() }, nullptr);
 }
 
 SessionView* ENDView::getActiveSessionView() const noexcept
@@ -193,16 +162,16 @@ void ENDView::addPane (const jam::Identifier& edge)
 void ENDView::registerApplicationActions()
 {
     commands.add (map::CommandId::quit,
-                  [] (const juce::CommandID&)
+                  [] (const jam::CommandID&)
                   {
                       jam::MessageManager::callAsync ([]
                       {
-                          juce::JUCEApplication::getInstance()->systemRequestedQuit();
+                          jam::ApplicationBase::getInstance()->systemRequestedQuit();
                       });
                   });
 
     commands.add (map::CommandId::reload,
-                  [this] (const juce::CommandID&)
+                  [this] (const jam::CommandID&)
                   {
                       config.loadFromPath();
                   });
@@ -211,7 +180,7 @@ void ENDView::registerApplicationActions()
 void ENDView::registerTabActions()
 {
     commands.add (map::CommandId::newTab,
-                  [this] (const juce::CommandID&)
+                  [this] (const jam::CommandID&)
                   {
                       if (auto* sessionView { getActiveSessionView() }; sessionView != nullptr)
                       {
@@ -224,14 +193,14 @@ void ENDView::registerTabActions()
                   });
 
     commands.add (map::CommandId::nextTab,
-                  [this] (const juce::CommandID&)
+                  [this] (const jam::CommandID&)
                   {
                       if (auto* sessionView { getActiveSessionView() }; sessionView != nullptr)
                           sessionView->nextTab();
                   });
 
     commands.add (map::CommandId::prevTab,
-                  [this] (const juce::CommandID&)
+                  [this] (const jam::CommandID&)
                   {
                       if (auto* sessionView { getActiveSessionView() }; sessionView != nullptr)
                           sessionView->prevTab();
@@ -243,7 +212,7 @@ void ENDView::registerProfilerActions()
 {
     const auto manifestFile { Nexus::getManifestFile() };
 
-    if (const auto document { jam::ConfigDocument::parse (jam::String { manifestFile.loadFileAsString() }, jam::String { manifestFile.getFullPathName() }) }; document != nullptr)
+    if (const auto document { jam::ConfigDocument::parse (manifestFile.loadFileAsString(), manifestFile.getFullPathName()) }; document != nullptr)
     {
         const auto manifest { document->getProperties (Id::manifest) };
         const auto profilerTable { manifest.getChildWithName (jam::Identifier::toType (Id::profiler)) };
@@ -272,7 +241,7 @@ void ENDView::registerJoinActions()
     for (const auto& [direction, actionId] : TabView::getJoinCommands())
     {
         commands.add (actionId,
-                      [this, direction = direction] (const juce::CommandID&)
+                      [this, direction = direction] (const jam::CommandID&)
                       {
                           if (auto* tabView { getActiveTabView() }; tabView != nullptr)
                               tabView->join (direction);
@@ -282,7 +251,7 @@ void ENDView::registerJoinActions()
 
 void ENDView::registerSwapActions()
 {
-    static const std::array<std::pair<juce::CommandID, jam::Identifier>, 4> swapDirections {{
+    static const std::array<std::pair<jam::CommandID, jam::Identifier>, 4> swapDirections {{
         { map::CommandId::swapLeft, Id::left },
         { map::CommandId::swapDown, Id::bottom },
         { map::CommandId::swapUp, Id::top },
@@ -292,7 +261,7 @@ void ENDView::registerSwapActions()
     for (const auto& [actionId, direction] : swapDirections)
     {
         commands.add (actionId,
-                      [this, direction = direction] (const juce::CommandID&)
+                      [this, direction = direction] (const jam::CommandID&)
                       {
                           if (auto* tabView { getActiveTabView() }; tabView != nullptr)
                               tabView->swap (direction);
@@ -302,7 +271,7 @@ void ENDView::registerSwapActions()
 
 void ENDView::registerResizeActions()
 {
-    static const std::array<std::tuple<juce::CommandID, jam::Identifier, PaneResize>, 4> paneResizes {{
+    static const std::array<std::tuple<jam::CommandID, jam::Identifier, PaneResize>, 4> paneResizes {{
         { map::CommandId::reducePaneWidth, Id::width, &TabView::reducePane },
         { map::CommandId::reducePaneHeight, Id::height, &TabView::reducePane },
         { map::CommandId::expandPaneWidth, Id::width, &TabView::expandPane },
@@ -312,7 +281,7 @@ void ENDView::registerResizeActions()
     for (const auto& [actionId, axis, resize] : paneResizes)
     {
         commands.add (actionId,
-                      [this, axis = axis, resize = resize] (const juce::CommandID&)
+                      [this, axis = axis, resize = resize] (const jam::CommandID&)
                       {
                           if (auto* tabView { getActiveTabView() }; tabView != nullptr)
                           {
@@ -325,7 +294,7 @@ void ENDView::registerResizeActions()
 
 void ENDView::registerModeActions()
 {
-    static const std::array<std::pair<juce::CommandID, int>, 2> paneModes {{
+    static const std::array<std::pair<jam::CommandID, int>, 2> paneModes {{
         { map::CommandId::normal, map::EditorMode::normal },
         { map::CommandId::open, map::EditorMode::open },
     }};
@@ -333,7 +302,7 @@ void ENDView::registerModeActions()
     for (const auto& [actionId, mode] : paneModes)
     {
         commands.add (actionId,
-                      [this, mode = mode] (const juce::CommandID&)
+                      [this, mode = mode] (const jam::CommandID&)
                       {
                           if (auto* tabView { getActiveTabView() }; tabView != nullptr)
                               tabView->getFocusedPane().setMode (mode);
@@ -343,7 +312,7 @@ void ENDView::registerModeActions()
 
 void ENDView::registerSplitActions()
 {
-    static const std::array<std::pair<juce::CommandID, jam::Identifier>, 2> splitEdges {{
+    static const std::array<std::pair<jam::CommandID, jam::Identifier>, 2> splitEdges {{
         { map::CommandId::splitHorizontal, Id::bottom },
         { map::CommandId::splitVertical, Id::right },
     }};
@@ -351,7 +320,7 @@ void ENDView::registerSplitActions()
     for (const auto& [actionId, edge] : splitEdges)
     {
         commands.add (actionId,
-                      [this, edge = edge] (const juce::CommandID&)
+                      [this, edge = edge] (const jam::CommandID&)
                       {
                           addPane (edge);
                       });
@@ -361,7 +330,7 @@ void ENDView::registerSplitActions()
 void ENDView::registerLoadPluginActions()
 {
     commands.add (map::CommandId::loadPlugin,
-                  [this] (const juce::CommandID&)
+                  [this] (const jam::CommandID&)
                   {
                       if (auto* tabView { getActiveTabView() }; tabView != nullptr)
                           tabView->loadPlugin();
@@ -370,13 +339,13 @@ void ENDView::registerLoadPluginActions()
 
 void ENDView::registerCloseActions()
 {
-    for (const juce::CommandID command : { map::CommandId::closeTerminal, map::CommandId::closePane, map::CommandId::closeTerminalPane })
+    for (const jam::CommandID command : { map::CommandId::closeTerminal, map::CommandId::closePane, map::CommandId::closeTerminalPane })
     {
         commands.add (command,
-                      [this] (const juce::CommandID& command)
+                      [this] (const jam::CommandID& command)
                       {
                           if (auto* tabView { getActiveTabView() }; tabView != nullptr)
-                              tabView->getFocusedPane().invokeDirectly (command, false);
+                              tabView->getFocusedPane().invoke (jam::CommandTarget::InvocationInfo { command }, false);
                       });
     }
 }
@@ -414,7 +383,7 @@ void ENDView::registerEvents()
     registerGraphicsEvents();
     registerMouseEvents();
 
-    events.add (jam::Identifier::toType (Id::keys), [this] (const jam::Identifier&, jam::Properties&) { commandManager->setKeyPresses (getKeys(), *editorMode); });
+    events.add (jam::Identifier::toType (Id::keys), [this] (const jam::Identifier&, jam::Properties&) { commandManager->setKeyPresses (jam::TextEditor::getDefaultKeys(), config.getChildWithName (jam::Identifier::toType (Id::keys)), *editorMode); });
 }
 
 void ENDView::setBackground (std::unique_ptr<jam::VulkanShader> shader)

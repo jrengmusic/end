@@ -14,7 +14,7 @@
                          FOR YOUR EYES ONLY, DO NOT EDIT
 ********************************************************************************/
 
-#include <JuceHeader.h>
+#include <jam.h>
 #include "Identifiers.h"
 
 namespace Id
@@ -72,20 +72,15 @@ namespace Id
     const jam::Identifier postProcessingResolution   { "postProcessingResolution" };
     const jam::Identifier profiler                   { "profiler" };
     const jam::Identifier reset                      { "reset" };
-    const jam::Identifier server                     { "server" };
     const jam::Identifier session                    { "session" };
     const jam::Identifier sessionPlugin              { "sessionPlugin" };
     const jam::Identifier sessions                   { "sessions" };
     const jam::Identifier shaderFormat               { "shaderFormat" };
     const jam::Identifier state                      { "state" };
     const jam::Identifier successMessage             { "successMessage" };
-    const jam::Identifier tabBar                     { "tabBar" };
     const jam::Identifier tabDepth                   { "tabDepth" };
-    const jam::Identifier tabHighlight               { "tabHighlight" };
-    const jam::Identifier theme                      { "theme" };
     const jam::Identifier themeLoad                  { "themeLoad" };
     const jam::Identifier themeSave                  { "themeSave" };
-    const jam::Identifier themes                     { "themes" };
     const jam::Identifier titleBarButtons            { "titleBarButtons" };
     const jam::Identifier useGpu                     { "gpu" };
 

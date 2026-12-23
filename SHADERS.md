@@ -17,8 +17,8 @@ Edit `~/.config/end/display.md`'s `## graphics` table:
 | key                 | value     |
 |---------------------|-----------|
 | background          | my_shader |
-| background_opacity  | 0.5       |
-| frame_rate          | 30        |
+| background opacity  | 0.5       |
+| frame rate          | 30        |
 ```
 
 Press `Cmd+R`. Done.
@@ -76,7 +76,7 @@ void main()
 ### Standard Uniforms (All Passes)
 ```glsl
 uniform float iTime;        // Elapsed seconds
-uniform float iTimeDelta;   // Frame duration (1/frame_rate)
+uniform float iTimeDelta;   // Frame duration (1 / frame rate)
 uniform int iFrame;         // Frame number
 uniform vec3 iResolution;   // (width, height, aspect)
 uniform vec4 iMouse;        // (x, y, clickX, clickY) in pixels, sign-encoded (see note below)
@@ -302,9 +302,9 @@ shader0 = crt-lottes.slang
 ```
 | key                        | value      | comment                    |
 |-----------------------------|------------|----------------------------|
-| post_processing             | crt-lottes | Must match directory name  |
-| post_processing_opacity     | 0.8        |                            |
-| frame_rate                  | 60         |                            |
+| post processing             | crt-lottes | Must match directory name  |
+| post processing opacity     | 0.8        |                            |
+| frame rate                  | 60         |                            |
 ```
 
 **5. Reload:**
@@ -377,10 +377,10 @@ The manifest lines still say `shader0 = pass0.slang`, and every `#include "commo
 - You can override these values in the manifest or adjust opacity
 
 **Shader doesn't appear**
-- Verify directory name matches config: `graphics.post_processing = "crt-lottes"`
+- Verify that the directory name matches the `post processing` row of the `## graphics` table
 - Verify a `*.slangp` file exists in the project directory (any name)
 - Press `Cmd+R` to reload
-- Check debug log: `~/.config/end/END.ode`
+- Check the debug log of a Debug build: `~/.config/dev/END.ode`
 
 **Missing `#include` fails cleanly and names the exact file** — no more silent, blank-frame failures
 - A copied `.slang`/`.glsl` file may carry `#include "../../something.h"` lines that reach OUTSIDE its own folder — common in shaders pulled from the slang-shaders repo, where every file assumes it still sits at its ORIGINAL repo depth
@@ -432,7 +432,7 @@ When importing from RetroArch:
 
 ## Real-World Example: CRT Scanlines (Slang Format)
 
-Minimal working CRT shader — ready to copy-paste, real RetroArch slang vocabulary this engine actually reflects (`jam::VulkanShaderReflection::reflect()`/`populateMemberBuffer()`, `jam_vulkan/shader/jam_VulkanShaderReflection.cpp:46,118`; texture-name resolution `jam::VulkanGraphics::getSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphics.cpp:1877`). The manifest filename below (`shader.slangp`) is just one valid choice — any `*.slangp` name works.
+Minimal working CRT shader — ready to copy-paste, real RetroArch slang vocabulary this engine actually reflects (`jam::VulkanShaderReflection::reflect()`/`populateMemberBuffer()`, `jam_vulkan/shader/jam_VulkanShaderReflection.cpp:46,118`; texture-name resolution `jam::VulkanGraphics::getSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphics.cpp`). The manifest filename below (`shader.slangp`) is just one valid choice — any `*.slangp` name works.
 
 A single-pass slang shader (`shaders = 1`) IS the mandatory Image pass — there is no separate Image slot to declare. `Source` at this pass's own ordinal 0, in a post-process chain, resolves to the resolved (straight-alpha) scene — the exact same input the fabricated Shadertoy-style `iScene` uniform used to stand in for.
 
@@ -523,9 +523,9 @@ void main()
 ```
 | key                        | value      | comment                        |
 |-----------------------------|------------|---------------------------------|
-| post_processing             | crt_simple | Post-process (runs after text) |
-| post_processing_opacity     | 0.8        | 80% effect intensity           |
-| frame_rate                  | 60         | Smooth CRT look                |
+| post processing             | crt_simple | Post-process (runs after text) |
+| post processing opacity     | 0.8        | 80% effect intensity           |
+| frame rate                  | 60         | Smooth CRT look                |
 | filter                      | linear     |                                 |
 ```
 
@@ -536,7 +536,7 @@ Press `Cmd+R` → retro CRT scanlines effect over your terminal.
 
 ## Practical Multi-Pass Example: Feedback Accumulator (Slang)
 
-Real slang chaining vocabulary this engine actually reflects: `PassFeedback0` (a buffer pass's own explicit self-feedback read — every buffer pass is unconditionally feedback-capable, `jam::VulkanShaderPass`'s own doc comment) and `Source` (RetroArch's own "the stage immediately preceding this one in the chain" semantic — resolves to the PREVIOUS buffer pass's own current output whenever this pass's own ordinal is > 0, `VulkanGraphics::getSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphics.cpp:1877`). There is no `common=` manifest directive for a slang chain (that key is Shadertoy-only vocabulary, `jam_vulkan/bimap/jam_VulkanShaderFormat.cpp:64` — never registered for the slang canon-slot map) — shared code is pulled in purely via a plain `#include`, exactly like any other file dependency.
+Real slang chaining vocabulary this engine actually reflects: `PassFeedback0` (a buffer pass's own explicit self-feedback read — every buffer pass is unconditionally feedback-capable, `jam::VulkanShaderPass`'s own doc comment) and `Source` (RetroArch's own "the stage immediately preceding this one in the chain" semantic — resolves to the PREVIOUS buffer pass's own current output whenever this pass's own ordinal is > 0, `VulkanGraphics::getSlangTextureBindings()`, `jam_vulkan/context/jam_VulkanGraphics.cpp`). There is no `common=` manifest directive for a slang chain (that key is Shadertoy-only vocabulary, `jam_vulkan/bimap/jam_VulkanShaderFormat.cpp` — never registered for the slang canon-slot map) — shared code is pulled in purely via a plain `#include`, exactly like any other file dependency.
 
 ### Setup
 ```bash
@@ -595,8 +595,8 @@ vec3 delinearize(vec3 col) {
 // Accumulation pass — self-feeds via PassFeedback0, its own previous
 // frame's output. There is no seconds-based iTime uniform for a slang
 // pass — elapsed seconds are reconstructed from FrameCount at this
-// project's own configured frame_rate (display.md: background =
-// feedback_trail, frame_rate = 30), same technique as
+// project's own configured frame rate (display.md: background =
+// feedback_trail, frame rate = 30), same technique as
 // ~/.config/end/shaders/j3d/j3d.slang.
 #include "common.glsl"
 
@@ -732,9 +732,9 @@ void main()
 | key                    | value          |
 |-------------------------|----------------|
 | background              | feedback_trail |
-| background_opacity      | 0.6            |
-| background_resolution   | 0.5            |
-| frame_rate              | 30             |
+| background opacity      | 0.6            |
+| background resolution   | 0.5            |
+| frame rate              | 30             |
 ```
 
 ---
@@ -755,20 +755,17 @@ void main()
 | key                        | value    | comment                                     |
 |------------------------------|----------|----------------------------------------------|
 | background                   | (empty)  | Directory name or empty — disables           |
-| background_opacity           | 0.5      | 0.0 = transparent, 1.0 = opaque               |
-| frame_rate                   | 30       | 1-120 Hz, controls GPU load                   |
-| background_resolution        | 0.5      | 0.0-1.0, intermediate passes only              |
-| post_processing               | (empty)  | Directory name or empty — disables           |
-| post_processing_opacity       | 1.0      | 0.0 = original, 1.0 = fully processed         |
-| post_processing_resolution    | 0.5      | Same as background                            |
+| background opacity           | 0.5      | 0.0 = transparent, 1.0 = opaque               |
+| frame rate                   | 30       | 1-120 Hz, controls GPU load                   |
+| background resolution        | 0.5      | 0.0-1.0, intermediate passes only              |
+| post processing               | (empty)  | Directory name or empty — disables           |
+| post processing opacity       | 1.0      | 0.0 = original, 1.0 = fully processed         |
+| post processing resolution    | 0.5      | Same as background                            |
 | filter                        | linear   | "linear" (smooth) or "nearest" (sharp)        |
-| font_rasterizer                | freetype | "edgeTable", "freetype", or "native"          |
-| font_gamma                     | 2.2      | sRGB gamma correction                         |
-| font_contrast                  | 0.0      | Synthetic darkening boost                     |
 ```
 
 ### Hot Reload
-Edit config and press `Cmd+R` (macOS/Linux) or `Ctrl+R` (Windows) — no restart needed.
+Edit and save a config file. The file watcher reloads it — no restart needed. `Cmd+R` (macOS/Linux) or `Ctrl+R` (Windows) also reloads.
 
 ---
 
@@ -777,7 +774,7 @@ Edit config and press `Cmd+R` (macOS/Linux) or `Ctrl+R` (Windows) — no restart
 ### Available in Every Shadertoy Pass
 ```glsl
 uniform float iTime;        // Seconds since start
-uniform float iTimeDelta;   // Frame duration (1 / frame_rate)
+uniform float iTimeDelta;   // Frame duration (1 / frame rate)
 uniform int iFrame;         // Frame counter (0, 1, 2, ...)
 uniform vec3 iResolution;   // (width, height, aspect_ratio)
 uniform vec4 iMouse;        // (x, y, clickX, clickY) in pixels; sign-encoded per Shadertoy convention
@@ -808,7 +805,7 @@ A slang pass gets NONE of the Shadertoy uniforms above. Its vocabulary is RetroA
 ```glsl
 // Reflected fixed members (declare inside your own UBO or push_constant block)
 mat4  MVP;             // Identity — pass through in the vertex stage
-uint  FrameCount;      // Raw frame counter; elapsed seconds = float(FrameCount) / frame_rate
+uint  FrameCount;      // Raw frame counter; elapsed seconds = float(FrameCount) / frame rate
 int   FrameDirection;  // Always 1 (END never rewinds)
 vec4  SourceSize;      // (w, h, 1/w, 1/h) — the <X>Size pattern works for any bound texture
 vec4  OutputSize;      // This pass's own output
@@ -825,14 +822,14 @@ Texture inputs are named samplers, resolved by reflection: `Source` (previous pa
 ## Rendering Pipeline
 
 ### Background Shader Path
-1. Background shader executes (fullscreen, at frame_rate Hz)
-2. JUCE renders text, UI, components on top
+1. Background shader executes (fullscreen, at the `frame rate` value in Hz)
+2. JAM renders text, UI, components on top
 3. Output to screen
 
 **Result:** Background appears behind text.
 
 ### Post-Processing Path
-1. JUCE renders everything to an offscreen buffer
+1. JAM renders everything to an offscreen buffer
 2. Post-process shader executes on that buffer
 3. Output to screen
 
@@ -846,7 +843,7 @@ Texture inputs are named samplers, resolved by reflection: `Source` (previous pa
 |------|------|
 | Shader projects | `~/.config/end/shaders/` |
 | Config | `~/.config/end/display.md` |
-| Debug log | `~/.config/end/END.ode` |
+| Debug log (Debug build only) | `~/.config/dev/END.ode` |
 | Vulkan pipeline cache | `~/.config/end/cache/END.cache` |
 
 ---
@@ -854,9 +851,9 @@ Texture inputs are named samplers, resolved by reflection: `Source` (previous pa
 ## Debugging
 
 ### Compilation Errors
-Check debug log:
+Check the debug log of a Debug build:
 ```bash
-tail -f ~/.config/end/END.ode
+tail -f ~/.config/dev/END.ode
 ```
 
 ### Common Issues
@@ -870,7 +867,7 @@ tail -f ~/.config/end/END.ode
 **Shader doesn't render**
 - GPU disabled: set `gpu`'s value to `true` in `display.md`'s `## display` table (not `## graphics`)
 - Project directory name mismatch: verify the `## graphics` table's `background` value matches the directory name exactly
-- Check that `Cmd+R` was pressed (or the `## display` table's `auto_reload` value is `true`)
+- Save the config file or press `Cmd+R`. The file watcher reloads each saved config file
 
 ### GPU Disabled / CPU Fallback
 ```
@@ -892,7 +889,7 @@ tail -f ~/.config/end/END.ode
 | 0.25 | 6% | Fast |
 
 ### Frame Rate
-`## graphics` table's `frame_rate` value:
+`## graphics` table's `frame rate` value:
 ```
 | value | comment                        |
 |-------|---------------------------------|
@@ -916,30 +913,27 @@ tail -f ~/.config/end/END.ode
 
 ### Shader Format Detection (content-based)
 ```cpp
-// config::Shader::loadFromPath(), Source/config/Config.cpp — format is
+// ConfigShader::loadFromPath(), Source/config/ConfigShader.cpp — format is
 // resolved from the PARSED manifest result, never from mere .slangp
 // presence/absence:
-const juce::File dir { file::Shaders::getPath (path.toString()) };
-const auto presetFiles { dir.findChildFiles (juce::File::findFiles, false,
-    jam::VulkanShaderFormat::getExtension().at (jam::VulkanShaderFormat::slang)) };
-const auto presetFile { not presetFiles.isEmpty() ? presetFiles.getReference (0) : juce::File() };
-const auto preset { jam::VulkanShaderPreset::parse (presetFile.loadFileAsString()) };
-
-const int format { preset.passes.empty() ? jam::VulkanShaderFormat::shadertoy
-                                          : jam::VulkanShaderFormat::slang };
+const jam::File dir { ConfigDirectory::Shaders::getPath (jam::Strings::getView (jam::PropertyConvert::toString (path))) };
+const auto presetFile { jam::VulkanShaderFormat::findPresetFile (dir) };
+const auto preset { jam::VulkanShaderPreset::parse (jam::Strings::getView (presetFile.loadFileAsString())) };
+const auto format { preset.passes.isEmpty() ? jam::VulkanShaderFormat::Format::shadertoy
+                                            : jam::VulkanShaderFormat::Format::slang };
 ```
 
 ### Shader Compilation
 ```cpp
-// ShaderCompiler reads format + source files, keyed by ShaderFormat's own
+// VulkanShaderCompiler reads format + source files, keyed by VulkanShaderFormat's own
 // canon pass-name vocabulary (Common/Image/BufferX/Preset), compiles to
 // SPIR-V via shaderc (vendored), caches pipelines at
 // ~/.config/end/cache/END.cache.
 static std::unique_ptr<jam::VulkanShader> compile (
-    const juce::ValueTree& shaderState,          // Common/BufferX/Image/Preset properties + root-level path
+    const jam::Properties& shaderState,          // Common/BufferX/Image/Preset properties + root-level path
     bool isBackground,                           // true = background, false = post-process
-    int format,                                  // ShaderFormat::shadertoy or ::slang
-    jam::map::ImageResample::Type filter);       // linear or nearest upscale
+    VulkanShaderFormat::Format format,           // Format::shadertoy or Format::slang
+    map::ImageResample::value filter);           // linear or nearest upscale
 ```
 
 ---
@@ -967,8 +961,8 @@ Config:
 | key                 | value  |
 |-----------------------|--------|
 | background            | plasma |
-| background_opacity    | 0.7    |
-| frame_rate            | 30     |
+| background opacity    | 0.7    |
+| frame rate            | 30     |
 ```
 
 ---
@@ -978,12 +972,12 @@ Config:
 - [ ] Directory exists at `~/.config/end/shaders/<name>/`
 - [ ] Shadertoy: `Image` exists (no file extension)
 - [ ] Slang: a `*.slangp` file exists (any name) + every file it references
-- [ ] Config matches directory name: `graphics.background = "name"`
-- [ ] Reload pressed: `Cmd+R` (or `auto_reload = true`)
-- [ ] GPU enabled: `gpu = true` (top-level config key)
+- [ ] Config matches directory name: the `background` row of the `## graphics` table
+- [ ] Config reloaded: file saved, or `Cmd+R` pressed
+- [ ] GPU enabled: the `gpu` row of the `## display` table is `true`
 - [ ] No syntax errors in source files
 - [ ] Every dependency copied INTO the project directory — no `#include`/path escaping it (isolation principle)
-- [ ] Check debug log for details: `~/.config/end/END.ode`
+- [ ] Check the debug log of a Debug build for details: `~/.config/dev/END.ode`
 
 ---
 
@@ -992,7 +986,7 @@ Config:
 - **Shadertoy:** https://www.shadertoy.com
 - **RetroArch Slang Shaders:** https://github.com/libretro/slang-shaders
 - **GLSL Reference:** https://www.khronos.org/opengl/wiki/OpenGL_Shading_Language
-- **END Docs:** SPEC.md (Phase 14) · ARCHITECTURE.md (Rendering Engine)
+- **END Docs:** SPEC.md (section 1.4) · ARCHITECTURE.md (Rendering Engine)
 
 ---
 

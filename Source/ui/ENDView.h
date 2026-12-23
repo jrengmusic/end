@@ -4,7 +4,7 @@
  *        the config-driven graphics, window and mouse events. Hosts the message overlay and the Vulkan background.
  */
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "ui/SessionView.h"
 #include "config/ConfigModel.h"
 #include "style/ENDStyle.h"
@@ -20,21 +20,24 @@ class ENDView
     : public jam::Component
     , public jam::Properties::Listener
     , public jam::KeyListener
-    , public juce::ApplicationCommandTarget
+    , public jam::CommandTarget
 {
 public:
+    using jam::Component::getUUID;
+    using jam::Component::findByUUID;
     /**
-     * @brief Registers the commands and the events, adds the background, and creates the parameters.
+     * @brief Binds the view to the window row, registers the commands and the events, adds the background, sets the size from
+     *        the display config, and listens to the config and the model.
      *
      * The constructor queues an asynchronous call. The call sets the mouse configuration, adds the session views, and sets the key presses of the `keys` config.
      * It creates the first session when none exists, and invokes the new tab command when no tab is active. It takes no keyboard focus.
      */
     ENDView();
 
-    /** @brief Stops listening to the model and the config. */
+    /** @brief Stops listening to the model and the config, and clears the first command target of the command manager. */
     ~ENDView() override;
 
-    /** @brief Writes the view size to the state and lays out the background, the message overlay, and the active session view.
+    /** @brief Lays out the background, the message overlay, and the active session view.
      *
      *  When a peer exists, adds messageOverlay to the desktop as a sibling peer of the native handle and bounds it to the view area.
      */
@@ -55,7 +58,7 @@ public:
      *
      * When the changed tree is a row of the keys config, the command manager sets its key presses again.
      *
-     * @param tree     The ValueTree whose property changed.
+     * @param tree     The tree whose property changed.
      * @param property The identifier of the changed property.
      */
     void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
@@ -64,23 +67,23 @@ public:
      * @brief Returns the active tab view as the next command target of the view.
      * @return The active tab view, or nullptr when no tab is active.
      */
-    juce::ApplicationCommandTarget* getNextCommandTarget() override;
+    jam::CommandTarget* getNextCommandTarget() override;
 
     /**
-     * @brief Adds the id of every command of the `map::CommandId` map.
-     * @param commands  Array that receives the ids.
+     * @brief Returns the id of every command of the `map::CommandId` map.
+     * @return The command ids.
      */
-    void getAllCommands (juce::Array<juce::CommandID>& commands) override;
+    jam::Array<jam::CommandID> getAllCommands() const override;
 
     /**
      * @brief Describes a command by the name of its `map::CommandId` entry.
      *
-     * The short name and the description are the name. The disabled flag is cleared.
+     * jam::CommandManager::setInfo() writes the name into the info.
      *
      * @param commandID  Command to describe.
-     * @param result     Info to fill.
+     * @return The info of the command.
      */
-    void getCommandInfo (juce::CommandID commandID, juce::ApplicationCommandInfo& result) override;
+    jam::CommandInfo getCommandInfo (jam::CommandID commandID) const override;
 
     /**
      * @brief Runs the callback that `commands` holds for the command id of the invocation.
@@ -101,7 +104,6 @@ private:
     /** @brief Command manager of the view. It holds the key presses and the key sheet from the keys config. */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
 
-    jam::Properties getKeys() const;
     /** @brief Holds a `map::MouseButton` instance, constructed in place. */
     jam::SharedInstance<map::MouseButton> mouseButton { std::in_place };
     /** @brief Holds a `map::EditorMode` instance, constructed in place. */
@@ -114,9 +116,6 @@ private:
     /** @brief Config of the application. */
     ConfigModel& config { *ConfigModel::getInstance() };
 
-    /** @brief Registers the view's own Id::size parameter and the message overlay's, then sets the window size from the display config. */
-    void createAndAttachParameters();
-
     /**
      * @brief Registers each family of commands into `commands`: application, tab, mode, split, load plugin, close, join, swap and resize.
      *
@@ -124,14 +123,14 @@ private:
      */
     void registerActions();
 
-    /** @brief Registers map::CommandId::quit, which asks the JUCE application to quit, and map::CommandId::reload, which reloads the config from its path. */
+    /** @brief Registers map::CommandId::quit, which asks the application to quit, and map::CommandId::reload, which reloads the config from its path. */
     void registerApplicationActions();
 
     /**
      * @brief Registers newTab, nextTab and prevTab.
      *
-     * newTab reads the working directory of the focused pane of the active tab, adds a tab row to the focused session, then adds
-     * a pane without an edge with that directory. The new pane takes the directory as its cwd, then loads the plugin of TabView::loadPlugin().
+     * newTab adds a tab row to the focused session, then adds a pane without an edge through addPane(). The EditorView of the
+     * new pane takes the cwd of the sessions row, and TabView::addPane() loads its plugin.
      * nextTab and prevTab move between the tabs of the focused session.
      */
     void registerTabActions();
@@ -139,9 +138,8 @@ private:
     /**
      * @brief Registers splitHorizontal and splitVertical. Each adds a pane to the active tab at its edge.
      *
-     * splitHorizontal uses the bottom edge, and splitVertical uses the right edge. Each command passes its edge and the
-     * working directory of the focused pane to addPane(). TabView::addPane() then splits the focused pane at the edge, writes
-     * the directory to the cwd of the new focused pane, and runs TabView::loadPlugin().
+     * splitHorizontal uses the bottom edge, and splitVertical uses the right edge. Each command passes its edge to addPane().
+     * TabView::addPane() then splits the focused pane at the edge, and runs TabView::loadPlugin().
      */
     void registerSplitActions();
 
@@ -198,7 +196,7 @@ private:
     void addSessions();
 
     /**
-     * @brief Adds the view of a session, keyed by its identity, and attaches the view to the model.
+     * @brief Adds the view of a session, keyed by its identity.
      *
      * The focus of the view row is 1 when the view is the active session view, and 0 otherwise. The call then lays out the view.
      *
@@ -215,7 +213,7 @@ private:
      */
     void addPane (const jam::Identifier& edge);
 
-    /** @brief Registers the graphics events and the mouse events. */
+    /** @brief Registers the graphics events, the mouse events, and the event that sets the key presses when the keys config changes. */
     void registerEvents();
 
     /** @brief Registers the three config keys that feed setBackgroundParams(): background opacity, frame rate, and background resolution. */
@@ -229,11 +227,6 @@ private:
 
     /** @brief Applies the interactive-mouse configuration to the background component. */
     void setMouseConfig();
-
-    /** @brief Writes the view's current size onto state's Id::size property.
-     *  @param size Current view size in pixels.
-     */
-    void setViewState (jam::Size<int16_t> size);
 
     /** @brief Returns the view of the focused session.
      *  @return The focused SessionView, or nullptr when none is focused.
@@ -252,22 +245,23 @@ private:
 
     /** @brief Session views keyed by session identity. Each view is owned here. */
     jam::HashMap<jam::UUID, std::unique_ptr<SessionView>> sessions;
-    /** @brief Event callbacks keyed by the property, the tree type, or the parent tree type of the changed tree. `valueTreePropertyChanged()` looks the key up with `ConfigModel::getEventKey()`. */
+    /** @brief Event callbacks keyed by the property, the tree type, or the parent tree type of the changed tree. propertyChanged() runs them through ConfigModel::applyEvents(). */
     ConfigModel::Events events;
     /** @brief Member function of TabView that resizes a child by a step along an axis. The pane resize commands store `reducePane` and `expandPane`. */
     using PaneResize = void (TabView::*) (jam::UUID, const jam::Identifier&, float);
     /** @brief Inline capacity of a command callback. The capacity is the size of a tuple of the captures of the pane resize commands: `this`, an axis identifier and a PaneResize. The tuple size counts the closure padding. */
     static constexpr size_t commandCapacity { sizeof (std::tuple<ENDView*, jam::Identifier, PaneResize>) };
     /** @brief Command callbacks keyed by command id. The register functions add them, and perform() runs them. */
-    jam::Function::Map<juce::CommandID, commandCapacity, void ()> commands;
+    jam::Function::Map<jam::CommandID, commandCapacity, void ()> commands;
 
     /** @brief Non-interactive message overlay, attached as a sibling desktop peer above the window. */
     jam::MessageOverlay messageOverlay;
 
 #if JAM_USING_PROFILER
+    /** @brief Profiler zone of the time from the start of a pane to its painted prompt. addPane() starts it, and the onPromptPainted callback ends it. */
     std::optional<jam::Profiler::Zone> panePrompt;
 #endif
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ENDView)
+    JAM_DECLARE_NON_COPYABLE (ENDView)
 };

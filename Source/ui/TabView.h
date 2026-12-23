@@ -4,7 +4,7 @@
  *        as jam::MatrixComponent children and drives split/join/swap gestures.
  */
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "ui/EditorView.h"
 #include "generated/Generated.h"
 #include "style/ENDStyle.h"
@@ -22,23 +22,10 @@
 class TabView : public jam::MatrixComponent
 {
 public:
-    /** @brief Items of the Area Options menu. Each value is the item ID that buildAreaOptionsMenu() adds. */
-    enum class AreaOption
-    {
-        splitVertical = 1, ///< Splits the focused pane along a vertical seam.
-        splitHorizontal,   ///< Splits the focused pane along a horizontal seam.
-        joinLeft,          ///< Joins the focused pane with its left neighbour.
-        joinRight,         ///< Joins the focused pane with its right neighbour.
-        joinUp,            ///< Joins the focused pane with its upper neighbour.
-        joinDown,          ///< Joins the focused pane with its lower neighbour.
-        swapLeft,          ///< Swaps the focused pane with its left neighbour.
-        swapRight,         ///< Swaps the focused pane with its right neighbour.
-        swapUp,            ///< Swaps the focused pane with its upper neighbour.
-        swapDown           ///< Swaps the focused pane with its lower neighbour.
-    };
-
     /**
-     * @brief Constructs the tab's pane graph over an existing tab row, registering the tab's name parameter on state.
+     * @brief Builds the pane graph of a tab over an existing tab row, with a pane for each pane row under it.
+     *
+     * The call writes an empty Id::name to the row when the row has none.
      *
      * @param existingState The tab's own row, already in the Properties tree.
      */
@@ -76,12 +63,6 @@ public:
      */
     void swap (const jam::Identifier& direction);
 
-    /** @brief Resolves a child pane by identity.
-     *  @param uuid Identity of the pane.
-     *  @return The matching EditorView.
-     */
-    EditorView& get (jam::UUID uuid);
-
     /**
      * @brief Returns the focused pane of the tab.
      * @return The focused EditorView.
@@ -89,7 +70,7 @@ public:
     EditorView& getFocusedPane();
 
     /**
-     * @brief Shows the split or join preview while a corner drag passes splitDragThreshold, and hides it otherwise.
+     * @brief Shows the split or join preview while a corner drag passes the drag threshold of getEdge(), and hides it otherwise.
      *
      * The dragged corner's dominant axis (larger of |dx|, |dy|) selects horizontal or vertical. The sign of the drag
      * relative to the side of the corner selects a split (inward) or a join (outward). The preview is shown by
@@ -100,7 +81,7 @@ public:
     void mouseDrag (const jam::MouseEvent& event) override;
 
     /**
-     * @brief Commits a corner drag that passes splitDragThreshold: a split when the drag is inward, a join when it is outward.
+     * @brief Commits a corner drag that passes the drag threshold of getEdge(): a split when the drag is inward, a join when it is outward.
      *
      * An inward drag invokes map::CommandId::splitVertical for a left or right edge.
      * An inward drag invokes map::CommandId::splitHorizontal for a top or bottom edge.
@@ -118,12 +99,7 @@ public:
      *
      * @return The table, keyed by edge. Id::left maps to joinLeft, Id::bottom to joinDown, Id::top to joinUp and Id::right to joinRight.
      */
-    static const jam::HashMap<jam::Identifier, juce::CommandID>& getJoinCommands();
-
-    /** @brief Minimum drag distance in pixels, either axis, before a corner
-     *  drag arms a split/join preview.
-     */
-    static constexpr int splitDragThreshold { 8 };
+    static const jam::HashMap<jam::Identifier, jam::CommandID>& getJoinCommands();
 
 protected:
     /**
@@ -143,11 +119,23 @@ protected:
      */
     std::unique_ptr<jam::OwnedComponent> createChild (const jam::Properties& row) override;
 
+    /**
+     * @brief Removes the plugin of a removed pane from the session. Removes the tab row when no pane remains.
+     *
+     * @param uuid  Identity of the removed pane.
+     * @param row   Row of the removed pane.
+     */
     void childRemoved (jam::UUID uuid, const jam::Properties& row) override;
 
 private:
     /** @brief Mints a new pane and mounts it as a child of the graph. */
     void add();
+
+    /** @brief Returns a child pane by identity.
+     *  @param uuid Identity of the pane.
+     *  @return The matching EditorView.
+     */
+    EditorView& get (jam::UUID uuid);
 
     /**
      * @brief Sets the corner menu of a pane. The menu builds the Area Options popup of this tab,
@@ -210,26 +198,16 @@ private:
      * @brief Builds the Area Options popup for the focused pane's corner menu.
      *
      * The join and swap items are enabled when the focused pane has a neighbour in their direction.
+     * @return The popup menu.
      */
-    juce::PopupMenu buildAreaOptionsMenu();
-
-    /**
-     * @brief Invokes the map::CommandId command that the Area Options item of a menu result selects.
-     *
-     * The command is invoked through commandManager for the items splitVertical, splitHorizontal, joinLeft, joinRight, joinUp, joinDown,
-     * swapLeft, swapRight, swapUp and swapDown. A result that matches no item invokes nothing.
-     *
-     * @param result The chosen item ID from buildAreaOptionsMenu().
-     */
-    void handleAreaOptionsResult (int result);
+    jam::PopupMenu buildAreaOptionsMenu();
 
     /**
      * @brief Paints the split preview: the cell size of each pane that the split would make, in a message overlay at the split line.
      * @param g         Graphics context for this paint pass.
      * @param edge      Edge to split across: Id::left, Id::right, Id::top or Id::bottom.
-     * @param position  Split position along the axis of the edge, as a proportion of the focused pane.
      */
-    void paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge, float position);
+    void paintSplitPreview (jam::Graphics& g, const jam::Identifier& edge);
 
     /**
      * @brief Paints the join preview: the cell size of the union of the focused pane and its neighbour across an edge.
@@ -243,9 +221,9 @@ private:
      * @param pane                 Pane under the drag.
      * @param mouseDownPosition    Position of the mouse-down, in the space of @p pane.
      * @param offset               Offset of the drag from the mouse-down position.
-     * @return `Id::left`, `Id::right`, `Id::top` or `Id::bottom`. An invalid identifier when the drag is below splitDragThreshold or starts off a corner.
+     * @return `Id::left`, `Id::right`, `Id::top` or `Id::bottom`. An invalid identifier when the drag is shorter than the drag threshold or starts off a corner.
      */
-    jam::Identifier getEdge (const jam::PaneComponent& pane, juce::Point<int> mouseDownPosition, juce::Point<int> offset) const;
+    jam::Identifier getEdge (const jam::PaneComponent& pane, jam::Point<int> mouseDownPosition, jam::Point<int> offset) const;
 
     /**
      * @brief Answers whether a corner drag points toward the centre of the pane.
@@ -253,7 +231,7 @@ private:
      * @param offset  Offset of the drag from the mouse-down position.
      * @return True when the drag points toward the centre, which makes a split.
      */
-    bool isInward (const jam::Identifier& edge, juce::Point<int> offset) const;
+    bool isInward (const jam::Identifier& edge, jam::Point<int> offset) const;
 
     /**
      * @brief Answers whether an edge is crossed by a horizontal drag.
@@ -263,5 +241,5 @@ private:
     static bool isHorizontal (const jam::Identifier& edge) noexcept;
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TabView)
+    JAM_DECLARE_NON_COPYABLE (TabView)
 };

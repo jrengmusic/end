@@ -52,7 +52,7 @@
 | Daemon / session persistence | ✓ | ~ | ✗ | ✗ | ✗ | ✗ |
 | Tab management | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
 | Pane split | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
-| Scriptable splits | ✓ Lua | ✓ Lua | ✗ | ~ kittens | ✗ | ✗ |
+| Scriptable splits | ✗ | ✓ Lua | ✗ | ~ kittens | ✗ | ✗ |
 | Modal keybinding | ✓ native | ✓ Lua | ✗ | ✗ | ✗ | ✗ |
 | Popup (tmux-style) | ✓ customizable | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Action list / keybinder | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -63,7 +63,7 @@
 
 | Feature | END | WezTerm | Ghostty | Kitty | Alacritty | foot |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Scripting language | Lua | Lua | ✗ | Python | ✗ | ✗ |
+| Scripting language | ✗ markdown tables | Lua | ✗ | Python | ✗ | ✗ |
 | Full API surface | ✓ | ✓ | ✗ | ~ | ✗ | ✗ |
 | Hot reload | ✓ file watcher | ~ | ✗ | ✓ | ✓ | ✓ |
 | Config as inline docs | ✓ kickstart-style | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -91,7 +91,7 @@
 | Glassmorphism Win 11 | ✓ Mica/Acrylic | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Tahoe NSGlassEffectView | WIP arm64 | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Shader background | ✓ multi-pass | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Shader post-pro overlay | ✓ single-pass | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Shader post-pro overlay | ✓ multi-pass | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Shadertoy compat + mouse | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Draggable tabs | WIP | ✓ | ✗ | ✗ | ✗ | ✗ |
 | SVG tab buttons | WIP | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -102,10 +102,10 @@
 
 | Feature | END | WezTerm | Ghostty | Kitty | Alacritty | foot |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Language | C++17 / JUCE | Rust | Zig + Swift/GTK4 | C + Python | Rust | C |
+| Language | C++17 / JAM | Rust | Zig + Swift/GTK4 | C + Python | Rust | C |
 | Notarized macOS binary | ✓ | ✓ | ✓ | ✓ | ✓ | N/A |
 | Public binary | ✗ not yet | ✓ nightly only | ✓ | ✓ | ✓ | ✓ |
-| License | Proprietary | MIT | MIT | GPL-2.0 | MIT | MIT |
+| License | MIT | MIT | MIT | GPL-2.0 | MIT | MIT |
 | Maintenance | Active / dogfooded | Nightly, 1 maintainer | Active | Active | Active | Active |
 
 ---
@@ -182,7 +182,7 @@
 
 | | END | WezTerm | Ghostty | Kitty | Alacritty | xterm | Zed |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| GPU backend | JUCE OpenGL | Glium (GL) or wgpu | Metal (macOS) / GL (Linux) / WebGL | OpenGL 3.3 / 3.1 | OpenGL (glutin) | None | Metal (GPUI) |
+| GPU backend | JAM Vulkan | Glium (GL) or wgpu | Metal (macOS) / GL (Linux) / WebGL | OpenGL 3.3 / 3.1 | OpenGL (glutin) | None | Metal (GPUI) |
 | CPU fallback | **✓** | ✗ | ✗ | ✗ | ✗ | Xlib (only option) | ✗ |
 | Draw model | Component paint (event-driven) | Demand-driven (invalidate) | Frame-driven (wakeup + CVDisplayLink) | Immediate after parse | Frame timer | Expose + flush | Scene graph (GPUI) |
 

@@ -1,19 +1,22 @@
 #include "Main.h"
 #include "config/ConfigDirectory.h"
 
-static map::ImageResample::value getImageResampleFilter (ConfigModel& config)
+static std::unique_ptr<jam::VulkanShader> getCompiledShader (const ConfigModel& config, const jam::Properties& shaderState, bool isBackground)
 {
     static const jam::SharedInstance<map::ImageResample> imageResample { std::in_place };
 
     const auto filterName { jam::PropertyConvert::toString (
         config.getRowValue (jam::Identifier::toType (Id::graphics), Id::filter)) };
+    const auto filter { static_cast<map::ImageResample::value> (
+        map::ImageResample::getInstance()->get (filterName)) };
+    const auto shaderFormat { static_cast<jam::VulkanShaderFormat::Format> (
+        jam::PropertyConvert::toInt (shaderState.getProperty (Id::shaderFormat))) };
 
-    return static_cast<map::ImageResample::value> (
-        map::ImageResample::getInstance()->get (filterName));
+    return jam::VulkanShaderCompiler::compile (shaderState, isBackground, shaderFormat, filter);
 }
 
 /** @cond */
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
 extern "C" __declspec (dllexport) const void* enax_get_extension (const char* id);
 #else
 extern "C" __attribute__ ((visibility ("default"))) const void* enax_get_extension (const char* id);
@@ -25,23 +28,10 @@ const void* enax_get_extension (const char* id)
     return Nexus::getInstance()->getExtension (id);
 }
 
-ENDApplication::ENDApplication()
-{
-}
-
-ENDApplication::~ENDApplication()
-{
-    config.removeListener (this);
-    model.getProperties().removeListener (this);
-}
-
 void ENDApplication::propertyChanged (jam::Properties& tree,
                                       const jam::Identifier& property)
 {
-    const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
-
-    if (events.contains (key))
-        events.get (key, tree);
+    ConfigModel::applyEvents (events, tree, property);
 }
 
 void ENDApplication::childAdded (jam::Properties& parentTree, jam::Properties& child)
@@ -49,9 +39,9 @@ void ENDApplication::childAdded (jam::Properties& parentTree, jam::Properties& c
     if (parentTree == model.getProperties() and child.hasType (jam::Identifier::toType (Id::end)))
     {
         getOrCreateWindow().toFront (true);
-#if JUCE_MAC
-        juce::Process::setDockIconVisible (true);
-        juce::Process::makeForegroundProcess();
+#if JAM_MAC
+        jam::Process::setDockIconVisible (true);
+        jam::Process::makeForegroundProcess();
 #endif
     }
 }
@@ -121,12 +111,7 @@ void ENDApplication::setBackground()
     if (gpuEnabled and projectName.isNotEmpty())
     {
         const auto shaderState { static_cast<const jam::Properties&> (config.background) };
-        const auto filter { getImageResampleFilter (config) };
-
-        const int shaderFormat { jam::PropertyConvert::toInt (shaderState.getProperty (Id::shaderFormat)) };
-
-        auto compiled { jam::VulkanShaderCompiler::compile (
-            shaderState, true, shaderFormat, filter) };
+        auto compiled { getCompiledShader (config, shaderState, true) };
 
         if (compiled != nullptr)
             static_cast<ENDView*> (window->getContentComponent())
@@ -153,12 +138,7 @@ void ENDApplication::setPostProcess()
     if (gpuEnabled and projectName.isNotEmpty())
     {
         const auto shaderState { static_cast<const jam::Properties&> (config.postProcessing) };
-        const auto filter { getImageResampleFilter (config) };
-
-        const int shaderFormat { jam::PropertyConvert::toInt (shaderState.getProperty (Id::shaderFormat)) };
-
-        auto compiled { jam::VulkanShaderCompiler::compile (
-            shaderState, false, shaderFormat, filter) };
+        auto compiled { getCompiledShader (config, shaderState, false) };
 
         if (compiled != nullptr)
             engine->setPostProcess (std::move (compiled), opacity, resolutionScale);
@@ -199,8 +179,9 @@ void ENDApplication::shutdown()
                 nexus->getSessionsState().writeToStream (stream);
             }
 
-            settings.setValue (Id::sessions.toString().toJuceString(), juce::MemoryBlock { savedSessions.getData(), savedSessions.getSize() }.toBase64Encoding());
-            settings.saveIfNeeded();
+            settings.setValue (Id::sessions.toStringView(), savedSessions.toBase64Encoding());
+            [[maybe_unused]] const auto isSaved { settings.saveIfNeeded() };
+            EXPECT (isSaved or settings.getFile().getFullPathName().isEmpty());
         }
 #if JAM_USING_PROFILER
     }
@@ -218,8 +199,8 @@ void ENDApplication::systemRequestedQuit()
     if (isServer() and getCommandLineParameters().contains (serverArgument) and window != nullptr)
     {
         destroyWindow();
-#if JUCE_MAC
-        juce::Process::setDockIconVisible (false);
+#if JAM_MAC
+        jam::Process::setDockIconVisible (false);
 #endif
     }
     else
@@ -228,14 +209,14 @@ void ENDApplication::systemRequestedQuit()
     }
 }
 
-const juce::String ENDApplication::getApplicationName()
+const jam::String ENDApplication::getApplicationName()
 {
-    return ProjectInfo::projectName;
+    return jam::String { ProjectInfo::projectName };
 }
 
-const juce::String ENDApplication::getApplicationVersion()
+const jam::String ENDApplication::getApplicationVersion()
 {
-    return ProjectInfo::versionString;
+    return jam::String { ProjectInfo::versionString };
 }
 
 bool ENDApplication::moreThanOneInstanceAllowed()
@@ -249,14 +230,14 @@ bool ENDApplication::isServer() const noexcept
 }
 
 //==============================================================================
-void ENDApplication::initialise (const juce::String& commandLine)
+void ENDApplication::initialise (const jam::String& commandLine)
 {
 #if JAM_USING_PROFILER
     applicationMembers.reset();
     const jam::Profiler::Zone zone { Id::applicationInitialise };
 #endif
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     {
         HANDLE job { CreateJobObject (nullptr, nullptr) };
 
@@ -293,10 +274,9 @@ void ENDApplication::host()
         nexus = std::make_unique<Nexus>();
         model.getProperties().addListener (this);
 
-        juce::MemoryBlock savedSessions;
+        jam::MemoryBlock savedSessions;
 
-        if (settings.containsKey (Id::sessions.toString().toJuceString())
-            and savedSessions.fromBase64Encoding (settings.getValue (Id::sessions.toString().toJuceString())))
+        if (savedSessions.fromBase64Encoding (jam::Strings::getView (settings.getValue (Id::sessions.toStringView()))))
             nexus->setSessionsState (
                 jam::Properties::readFromData (savedSessions.getData(), savedSessions.getSize()));
 
@@ -304,8 +284,9 @@ void ENDApplication::host()
 
         if (isServer())
         {
-            settings.setValue (Id::port.toString().toJuceString(), nexus->getServerPort());
-            settings.saveIfNeeded();
+            settings.setValue (Id::port.toStringView(), nexus->getServerPort());
+            [[maybe_unused]] const auto isSaved { settings.saveIfNeeded() };
+            EXPECT (isSaved);
         }
 
         getOrCreateWindow();
@@ -322,18 +303,19 @@ void ENDApplication::launch()
     {
         serverLock.exit();
 
-        jam::ChildProcess::startDetached (jam::Strings {
-            jam::String { juce::File::getSpecialLocation (juce::File::currentExecutableFile)
-                              .getFullPathName() },
-            std::string_view { serverArgument } });
+        [[maybe_unused]] const bool isStarted { jam::ChildProcess::startDetached (jam::Strings {
+            jam::String { jam::File::getCurrentExecutableFile().getFullPathName() },
+            std::string_view { serverArgument } }) };
+        EXPECT (isStarted);
         quit();
     }
     else
     {
         launchConnection = std::make_unique<jam::PropertiesConnection> (model.getProperties());
-        launchConnection->connectToSocket (jam::PropertiesConnection::loopbackAddress,
-                                           settings.getIntValue (Id::port.toString().toJuceString()),
-                                           jam::PropertiesConnection::connectTimeoutMs);
+        [[maybe_unused]] const bool isConnected { launchConnection->connectToSocket (jam::PropertiesConnection::loopbackAddress,
+                                                                                 settings.getIntValue (Id::port.toStringView()),
+                                                                                 jam::PropertiesConnection::connectTimeoutMs) };
+        EXPECT (isConnected);
 
         jam::MessageManager::callAsync (
             []
@@ -360,11 +342,11 @@ jam::Window& ENDApplication::getOrCreateWindow()
                     config.getRowValue (jam::Identifier::toType (Id::display), Id::titleBarButtons)));
             window->addKeyListener (static_cast<ENDView*> (window->getContentComponent()));
 
-            window->restoreWindowStateFromString (jam::Strings::getView (settings.getValue (Id::window.toString().toJuceString())));
+            window->restoreWindowStateFromString (jam::Strings::getView (settings.getValue (Id::window.toStringView())));
 
             window->setVisible (true);
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
             if (auto* peer { window->getPeer() }; peer != nullptr)
                 jam::StyleWindow::setForeground (*peer);
 #endif
@@ -386,7 +368,7 @@ jam::Window& ENDApplication::getOrCreateWindow()
 void ENDApplication::destroyWindow()
 {
     config.removeListener (this);
-    settings.setValue (Id::window.toString().toJuceString(), window->getWindowStateAsString().toJuceString());
+    settings.setValue (Id::window.toStringView(), window->getWindowStateAsString());
     window.reset();
 }
 
@@ -397,9 +379,8 @@ void ENDApplication::initialiseVulkan()
     // per VulkanGraphicsEngine's contract.
     const auto cacheDir { jam::File::getOrCreateDirectory (
         ConfigDirectory::Config::path, jam::Strings::getView (Id::cache)) };
-    const juce::File cacheFile { cacheDir.getChildFile (
-        jam::String::toFileName (ProjectInfo::projectName, jam::Strings::getView (Id::cache))
-            .toJuceString()) };
+    const jam::File cacheFile { cacheDir.getChildFile (
+        jam::String::toFileName (ProjectInfo::projectName, jam::Strings::getView (Id::cache))) };
     const bool canUseGpu { jam::PropertyConvert::toBool (
         config.getRowValue (jam::Identifier::toType (Id::display), Id::useGpu)) };
 
@@ -411,9 +392,9 @@ void ENDApplication::initialiseVulkan()
                                             cacheFile,
                                             canUseGpu);
 
-    style.initialiseStyle();
+    style = std::make_unique<ENDStyle>();
 }
 
 //==============================================================================
 // This macro generates the main() routine that launches the app.
-START_JUCE_APPLICATION (ENDApplication)
+START_JAM_APPLICATION (ENDApplication)

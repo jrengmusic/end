@@ -34,8 +34,6 @@ void EditorView::initialise()
 
     if (getProperties().hasProperty (Id::name))
     {
-        Nexus::getInstance()->addPluginModule (
-            juce::File { jam::PropertyConvert::toString (getProperties().getProperty (Id::plugin)).toJuceString() });
         createProcessorEditor();
     }
 }
@@ -43,9 +41,6 @@ void EditorView::initialise()
 EditorView::~EditorView()
 {
     getProperties().removeListener (this);
-
-    if (editor != nullptr)
-        getProcessorEditor().processor.editorBeingDeleted (&getProcessorEditor());
 }
 
 void EditorView::resized()
@@ -53,10 +48,9 @@ void EditorView::resized()
     jam::PaneComponent::resized();
     dropTarget.setBounds (getLocalBounds());
 
-    const jam::UUID uuid { jam::PropertyConvert::toInt64 (getProperties().getProperty (Id::uuid)) };
     auto& session { getSession() };
 
-    if (session.contains (uuid))
+    if (session.contains (getUUID()))
     {
         constexpr float outlineSides { 2.0f };
 
@@ -77,91 +71,88 @@ void EditorView::resized()
     }
 }
 
-bool EditorView::DropTarget::isInterestedInFileDrag (const juce::StringArray& files)
+bool EditorView::DropTarget::isInterestedInFileDrag (const jam::Strings& files)
 {
     return files.size() == 1
-           and Nexus::getInstance()->getActiveSession().getPluginFormat (juce::File { files[0] })
+           and Nexus::getInstance()->getActiveSession().getPluginFormat (jam::File { files.at (0) })
                    != nullptr;
 }
 
-void EditorView::DropTarget::fileDragEnter (const juce::StringArray&, int, int)
+void EditorView::DropTarget::fileDragEnter (const jam::Strings&, int, int)
 {
     findParentComponentOfClass<jam::MatrixComponent>()->focusPane (*this);
 }
 
-void EditorView::DropTarget::filesDropped (const juce::StringArray& files, int x, int y)
+void EditorView::DropTarget::filesDropped (const jam::Strings& files, int x, int y)
 {
     auto& pane { *findParentComponentOfClass<jam::PaneComponent>() };
     auto& matrix { *findParentComponentOfClass<jam::MatrixComponent>() };
     const jam::Identifier edge { pane.getEdge (
-        pane.getLocalPoint (this, juce::Point<int> { x, y })) };
+        pane.getLocalPoint (this, jam::Point<int> { x, y })) };
 
     matrix.get (matrix.split (edge))
         .getProperties()
-        .setProperty (Id::plugin, jam::PropertyValue { jam::String { juce::File { files[0] }.getFullPathName() } }, nullptr);
+        .setProperty (Id::plugin, jam::PropertyValue { jam::File { files.at (0) }.getFullPathName() }, nullptr);
 }
 
-void EditorView::setEditorBounds (juce::Rectangle<int> bounds)
+void EditorView::setEditorBounds (jam::Rectangle<int> bounds)
 {
     EXPECT (editor != nullptr);
 
-    if (getProcessorEditor().isResizable())
+    if (editor->isResizable())
         editor->setBounds (bounds);
     else
         editor->setTopLeftPosition (bounds.getPosition());
 }
 
-juce::AudioProcessorEditor& EditorView::getProcessorEditor() const
+jam::CommandTarget* EditorView::getNextCommandTarget()
 {
-    EXPECT (editor != nullptr);
-
-    return static_cast<juce::AudioProcessorEditor&> (editor->getContent());
+    return findParentComponentOfClass<jam::CommandTarget>();
 }
 
-juce::ApplicationCommandTarget* EditorView::getNextCommandTarget()
+jam::Array<jam::CommandID> EditorView::getAllCommands() const
 {
-    return findParentComponentOfClass<juce::ApplicationCommandTarget>();
-}
-
-void EditorView::getAllCommands (juce::Array<juce::CommandID>& commands)
-{
+    jam::Array<jam::CommandID> commands {};
     commands.add (map::CommandId::closeTerminal);
     commands.add (map::CommandId::closePane);
     commands.add (map::CommandId::closeTerminalPane);
+    return commands;
 }
 
-void EditorView::getCommandInfo (juce::CommandID commandID, juce::ApplicationCommandInfo& result)
+jam::CommandInfo EditorView::getCommandInfo (jam::CommandID commandID) const
 {
+    jam::CommandInfo result { commandID };
     jam::CommandManager::setInfo (
         result, jam::Strings::getView (map::CommandId::getInstance()->get (commandID)));
+    return result;
 }
 
 bool EditorView::perform (const InvocationInfo& info)
 {
-    static const jam::Function::Map<juce::CommandID,
+    static const jam::Function::Map<jam::CommandID,
                                     jam::Function::pointerCapacity,
                                     void (EditorView&)>
         paneCommands (
             []
             {
-                jam::Function::Map<juce::CommandID, jam::Function::pointerCapacity, void (EditorView&)>
+                jam::Function::Map<jam::CommandID, jam::Function::pointerCapacity, void (EditorView&)>
                     table;
 
                 table.add (map::CommandId::closeTerminal,
-                           [] (const juce::CommandID&, EditorView& pane)
+                           [] (const jam::CommandID&, EditorView& pane)
                            {
                                pane.getProperties().removeProperty (Id::plugin, nullptr);
                            });
 
                 table.add (map::CommandId::closePane,
-                           [] (const juce::CommandID&, EditorView& pane)
+                           [] (const jam::CommandID&, EditorView& pane)
                            {
                                pane.findParentComponentOfClass<jam::OwnerComponent>()->remove (
-                                   jam::UUID { jam::PropertyConvert::toInt64 (pane.getProperties().getProperty (Id::uuid)) });
+                                   pane.getUUID());
                            });
 
                 table.add (map::CommandId::closeTerminalPane,
-                           [] (const juce::CommandID&, EditorView& pane)
+                           [] (const jam::CommandID&, EditorView& pane)
                            {
                                auto terminal { Session::getTerminal (pane.getProperties()) };
 
@@ -172,8 +163,8 @@ bool EditorView::perform (const InvocationInfo& info)
                                }
                                else
                                {
-                                   pane.invokeDirectly (map::CommandId::closeTerminal, false);
-                                   pane.invokeDirectly (map::CommandId::closePane, false);
+                                   pane.invoke (jam::CommandTarget::InvocationInfo { map::CommandId::closeTerminal }, false);
+                                   pane.invoke (jam::CommandTarget::InvocationInfo { map::CommandId::closePane }, false);
                                }
                            });
 
@@ -200,8 +191,8 @@ void EditorView::registerEvents()
                 {
                     if (jam::PropertyConvert::toBool (tree.getProperty (Id::shellExited)))
                     {
-                        invokeDirectly (map::CommandId::closeTerminal, true);
-                        invokeDirectly (map::CommandId::closePane, true);
+                        invoke (jam::CommandTarget::InvocationInfo { map::CommandId::closeTerminal }, true);
+                        invoke (jam::CommandTarget::InvocationInfo { map::CommandId::closePane }, true);
                     }
                 });
 
@@ -209,13 +200,7 @@ void EditorView::registerEvents()
                 [this] (const jam::Identifier&, jam::Properties& tree)
                 {
                     if (tree == getProperties())
-                    {
-                        if (editor != nullptr)
-                        {
-                            getProcessorEditor().processor.editorBeingDeleted (&getProcessorEditor());
-                            editor.reset();
-                        }
-                    }
+                        editor.reset();
                 });
 
     events.add (Id::name,
@@ -225,9 +210,6 @@ void EditorView::registerEvents()
                     {
                         if (tree.hasProperty (Id::name))
                         {
-                            Nexus::getInstance()->addPluginModule (
-                                juce::File { jam::PropertyConvert::toString (tree.getProperty (Id::plugin)).toJuceString() });
-
                             createProcessorEditor();
                             resized();
                         }
@@ -249,10 +231,8 @@ void EditorView::registerEvents()
 
 void EditorView::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
-    const jam::Identifier propertyId { property };
-
-    if (events.contains (propertyId))
-        events.get (propertyId, tree);
+    if (events.contains (property))
+        events.get (property, tree);
 }
 
 void EditorView::childAdded (jam::Properties& parentTree, jam::Properties& child)
@@ -279,17 +259,17 @@ void EditorView::childAdded (jam::Properties& parentTree, jam::Properties& child
 
 void EditorView::createProcessorEditor()
 {
-    const jam::UUID uuid { jam::PropertyConvert::toInt64 (getProperties().getProperty (Id::uuid)) };
+    Nexus::getInstance()->addPluginModule (
+        jam::File { jam::PropertyConvert::toString (getProperties().getProperty (Id::plugin)) });
     auto& session { getSession() };
 
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::paneEditor };
 #endif
-    std::unique_ptr<juce::Component> processorEditor { session.getPlugin (uuid).createEditorAndMakeActive() };
+    editor = session.getPlugin (getUUID()).createEditor();
 
-    if (processorEditor != nullptr)
+    if (editor != nullptr)
     {
-        editor = std::make_unique<jam::JuceComponent> (std::move (processorEditor));
         editor->setMouseClickGrabsKeyboardFocus (false);
         addAndMakeVisible (*editor);
         dropTarget.toFront (false);

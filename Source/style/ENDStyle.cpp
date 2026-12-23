@@ -5,28 +5,28 @@ static bool isPaneFocused (const jam::PaneComponent& pane)
     return jam::PropertyConvert::toBool (pane.getPropertyValue (Id::focus));
 }
 
-static juce::Rectangle<float> getPaneArea (const jam::StyleSheet& style, const jam::PaneComponent& pane)
+static jam::Rectangle<float> getPaneArea (const jam::StyleSheet& style, const jam::PaneComponent& pane)
 {
     return pane.getLocalBounds().toFloat().reduced (style.getMetric<float> (Id::paneComponentPadding) + style.getMetric<float> (Id::paneComponentLineThickness));
 }
 
-static juce::AffineTransform getVerticalTransform (int position, juce::Rectangle<float> bounds)
+static jam::AffineTransform getVerticalTransform (int position, jam::Rectangle<float> bounds)
 {
     const auto transform { position == map::Position::left
-                               ? juce::AffineTransform::rotation (-jam::Utilities::halfPi<float>).translated (0.0f, bounds.getHeight())
-                               : juce::AffineTransform::rotation (jam::Utilities::halfPi<float>).translated (bounds.getWidth(), 0.0f) };
+                               ? jam::AffineTransform::rotation (-jam::Utilities::halfPi<float>).translated (0.0f, bounds.getHeight())
+                               : jam::AffineTransform::rotation (jam::Utilities::halfPi<float>).translated (bounds.getWidth(), 0.0f) };
 
     return transform.translated (bounds.getX(), bounds.getY());
 }
 
-static juce::Rectangle<float> setRotation (jam::Graphics& g, int position, juce::Rectangle<float> bounds)
+static jam::Rectangle<float> setRotation (jam::Graphics& g, int position, jam::Rectangle<float> bounds)
 {
     g.addTransform (getVerticalTransform (position, bounds));
 
     return { 0.0f, 0.0f, bounds.getHeight(), bounds.getWidth() };
 }
 
-static juce::Rectangle<float> setBarRotation (jam::Graphics& g, const jam::ButtonBar& bar, juce::Rectangle<int> area)
+static jam::Rectangle<float> setBarRotation (jam::Graphics& g, const jam::ButtonBar& bar, jam::Rectangle<int> area)
 {
     if (bar.isVertical()) return setRotation (g, bar.getPosition(), area.toFloat());
 
@@ -36,18 +36,6 @@ static juce::Rectangle<float> setBarRotation (jam::Graphics& g, const jam::Butto
 ENDStyle::ENDStyle()
 {
     registerEvents();
-    config.addListener (this);
-    juce::Desktop::getInstance().addDarkModeSettingListener (this);
-}
-
-ENDStyle::~ENDStyle()
-{
-    juce::Desktop::getInstance().removeDarkModeSettingListener (this);
-    config.removeListener (this);
-}
-
-void ENDStyle::initialiseStyle()
-{
     styleManager.create (jam::ResourceFetchers { BinaryData::fetcher },
                          config.getChildWithName (jam::Identifier::toType (Id::themes)));
 
@@ -55,6 +43,15 @@ void ENDStyle::initialiseStyle()
     registerPanePainters();
     registerMenuPainters();
     setTheme();
+
+    config.addListener (this);
+    jam::Desktop::getInstance().addDarkModeSettingListener (this);
+}
+
+ENDStyle::~ENDStyle()
+{
+    jam::Desktop::getInstance().removeDarkModeSettingListener (this);
+    config.removeListener (this);
 }
 
 void ENDStyle::darkModeSettingChanged()
@@ -67,10 +64,7 @@ void ENDStyle::darkModeSettingChanged()
 
 void ENDStyle::propertyChanged (jam::Properties& tree, const jam::Identifier& property)
 {
-    const auto key { ConfigModel::getEventKey (events, tree, jam::Identifier { property }) };
-
-    if (events.contains (key))
-        events.get (key, tree);
+    ConfigModel::applyEvents (events, tree, property);
 }
 
 void ENDStyle::registerEvents()
@@ -127,7 +121,7 @@ void ENDStyle::loadGraphics()
     graphics = std::move (newGraphics);
 }
 
-juce::FontOptions ENDStyle::getOverlayFont() const
+jam::Font ENDStyle::getOverlayFont() const
 {
     return styleManager->getDefaultStyle().getFont (Id::overlay);
 }
@@ -169,7 +163,7 @@ static void drawTabLabel (const jam::StyleSheet& style, jam::Graphics& g, const 
     {
         g.setFont (style.getFont (Id::tab));
         g.setColour (label.findColour (map::ColourId::labelTextColourId));
-        g.drawText (style.getTabText (label.getText()), label.getLocalBounds(), juce::Justification::centred);
+        g.drawText (style.getTabText (label.getText()), label.getLocalBounds(), jam::Justification::centred);
     }
 }
 
@@ -177,13 +171,13 @@ void ENDStyle::registerTabPainters()
 {
     auto& style { styleManager->getDefaultStyle() };
 
-    style.registerPainter (Id::buttonBar, [this] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::ButtonBar& bar, const juce::Rectangle<int>& area)
+    style.registerPainter (Id::buttonBar, [this] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::ButtonBar& bar, const jam::Rectangle<int>& area)
     {
-        jam::Svg::Flex::paint (g, target.getAppearanceColours(), graphics.at (Id::tabBar), setBarRotation (g, bar, area));
+        jam::Svg::Flex::paint (g, target.getAppearanceColours(), graphics.at (jam::Identifier { jam::Strings::getView (map::FileFlex::getInstance()->get (map::FileFlex::tabBar)) }), setBarRotation (g, bar, area));
     });
-    style.registerPainter (Id::buttonBarHighlight, [this] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::ButtonBar& bar, const juce::Rectangle<int>& area)
+    style.registerPainter (Id::buttonBarHighlight, [this] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::ButtonBar& bar, const jam::Rectangle<int>& area)
     {
-        jam::Svg::Flex::paint (g, target.getAppearanceColours(), graphics.at (Id::tabHighlight), setBarRotation (g, bar, area));
+        jam::Svg::Flex::paint (g, target.getAppearanceColours(), graphics.at (jam::Identifier { jam::Strings::getView (map::FileFlex::getInstance()->get (map::FileFlex::tabHighlight)) }), setBarRotation (g, bar, area));
     });
     style.registerPainter (Id::tabButton, [this] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::ButtonSVG& button) { drawTabButton (g, target, button); });
     style.registerPainter (Id::tabLabel, [] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::Label& label) { drawTabLabel (target, g, label); });
@@ -224,12 +218,12 @@ static const jam::String& getMenuItemIcon (int itemID)
 {
     static const jam::String noIcon;
     static const jam::HashMap<int, jam::String> menuItemIcons {
-        { 1, BinaryData::getString (files::splitVerticalNormal) },
-        { 2, BinaryData::getString (files::splitHorizontalNormal) },
-        { 3, BinaryData::getString (files::joinCellsVerticalNormal) },
-        { 4, BinaryData::getString (files::joinCellsVerticalNormal) },
-        { 5, BinaryData::getString (files::joinCellsHorizontalNormal) },
-        { 6, BinaryData::getString (files::joinCellsHorizontalNormal) }
+        { map::CommandId::splitVertical, BinaryData::getString (files::splitVerticalNormal) },
+        { map::CommandId::splitHorizontal, BinaryData::getString (files::splitHorizontalNormal) },
+        { map::CommandId::joinLeft, BinaryData::getString (files::joinCellsVerticalNormal) },
+        { map::CommandId::joinRight, BinaryData::getString (files::joinCellsVerticalNormal) },
+        { map::CommandId::joinUp, BinaryData::getString (files::joinCellsHorizontalNormal) },
+        { map::CommandId::joinDown, BinaryData::getString (files::joinCellsHorizontalNormal) }
     };
 
     if (menuItemIcons.contains (itemID)) return menuItemIcons.at (itemID);
@@ -237,7 +231,7 @@ static const jam::String& getMenuItemIcon (int itemID)
     return noIcon;
 }
 
-static juce::Colour getMenuItemColour (const jam::StyleSheet& style, bool isHighlighted, const juce::PopupMenu::Item& item)
+static jam::Colour getMenuItemColour (const jam::StyleSheet& style, bool isHighlighted, const jam::PopupMenu::Item& item)
 {
     if (isHighlighted and item.isEnabled)
     {
@@ -249,39 +243,39 @@ static juce::Colour getMenuItemColour (const jam::StyleSheet& style, bool isHigh
         return style.findColour (map::ColourId::popupMenuHeaderTextColourId);
     }
 
-    const auto textColour { item.colour != juce::Colour() ? item.colour : style.findColour (map::ColourId::popupMenuTextColourId) };
+    const auto textColour { item.colour != jam::Colour() ? item.colour : style.findColour (map::ColourId::popupMenuTextColourId) };
 
     return textColour.withMultipliedAlpha (item.isEnabled ? 1.0f : style.getMetric<float> (Id::popupMenuDisabledAlpha));
 }
 
-static void drawMenuItemTick (const jam::StyleSheet& style, jam::Graphics& g, juce::Rectangle<float> area)
+static void drawMenuItemTick (const jam::StyleSheet& style, jam::Graphics& g, jam::Rectangle<float> area)
 {
-    static const juce::Path tick { juce::Drawable::parseSVGPath ("M43 11L16.875 37L5 25.1818") };
+    static const jam::Path tick { jam::Path::parseSvg ("M43 11L16.875 37L5 25.1818") };
 
     const auto inset { area.getWidth() / static_cast<float> (style.getMetric<int> (Id::popupMenuTickInsetDivisor)) };
 
-    g.strokePath (tick, juce::PathStrokeType (style.getMetric<float> (Id::popupMenuTickThickness)), tick.getTransformToScaleToFit (area.reduced (inset), true));
+    g.strokePath (tick, jam::PathStrokeType (style.getMetric<float> (Id::popupMenuTickThickness)), tick.getTransformToScaleToFit (area.reduced (inset), true));
 }
 
-static void drawMenuItemArrow (const jam::StyleSheet& style, jam::Graphics& g, juce::Point<float> start, float height)
+static void drawMenuItemArrow (const jam::StyleSheet& style, jam::Graphics& g, jam::Point<float> start, float height)
 {
     static constexpr float half { 0.5f };
 
-    juce::Path arrow;
+    jam::Path arrow;
     arrow.startNewSubPath (start.x, start.y - height * half);
     arrow.lineTo (start.x + height * style.getMetric<float> (Id::popupMenuArrowScale), start.y);
     arrow.lineTo (start.x, start.y + height * half);
 
-    g.strokePath (arrow, juce::PathStrokeType (style.getMetric<float> (Id::popupMenuArrowThickness)));
+    g.strokePath (arrow, jam::PathStrokeType (style.getMetric<float> (Id::popupMenuArrowThickness)));
 }
 
-static void drawMenuItem (const jam::StyleSheet& style, jam::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item)
+static void drawMenuItem (const jam::StyleSheet& style, jam::Graphics& g, const jam::Rectangle<int>& area, bool isHighlighted, const jam::PopupMenu::Item& item)
 {
     const auto itemArea { area.reduced (style.getMetric<int> (Id::popupMenuItemInset)) };
     const auto font { style.getPopupMenuFont() };
     const auto metrics { jam::getFontMetrics (font) };
     const auto& icon { getMenuItemIcon (item.itemID) };
-    const bool hasSubMenu { item.subMenu != nullptr and item.subMenu->getNumItems() > 0 };
+    const bool hasSubMenu { item.hasActiveSubMenu() };
     auto content { itemArea.reduced (jam::Utilities::findMinimum (style.getMetric<int> (Id::popupMenuItemTextInset), area.getWidth() / style.getMetric<int> (Id::popupMenuItemTextInsetDivisor)), 0) };
 
     if (isHighlighted and item.isEnabled)
@@ -310,27 +304,27 @@ static void drawMenuItem (const jam::StyleSheet& style, jam::Graphics& g, const 
         const auto arrowHeight { style.getMetric<float> (Id::popupMenuArrowScale) * metrics.baseline };
         const auto arrowArea { content.removeFromRight (static_cast<int> (arrowHeight)) };
 
-        drawMenuItemArrow (style, g, juce::Point<int> { arrowArea.getX(), arrowArea.getCentreY() }.toFloat(), arrowHeight);
+        drawMenuItemArrow (style, g, jam::Point<int> { arrowArea.getX(), arrowArea.getCentreY() }.toFloat(), arrowHeight);
     }
 
     content.removeFromRight (style.getMetric<int> (Id::popupMenuArrowTextGap));
-    g.drawFittedText (jam::Strings::getView (item.text), content, juce::Justification::centredLeft, 1);
+    g.drawFittedText (jam::Strings::getView (item.text), content, jam::Justification::centredLeft, 1);
 
     if (item.shortcutKeyDescription.isNotEmpty())
     {
         g.setFont (font.withHeight (metrics.cellHeight * style.getMetric<float> (Id::popupMenuShortcutFontScale)).withHorizontalScale (style.getMetric<float> (Id::popupMenuShortcutHorizontalScale)));
-        g.drawText (jam::Strings::getView (item.shortcutKeyDescription), content, juce::Justification::centredRight, true);
+        g.drawText (jam::Strings::getView (item.shortcutKeyDescription), content, jam::Justification::centredRight, true);
     }
 }
 
-static void drawMenuHeader (const jam::StyleSheet& style, jam::Graphics& g, const juce::Rectangle<int>& area, const juce::PopupMenu::Item& item)
+static void drawMenuHeader (const jam::StyleSheet& style, jam::Graphics& g, const jam::Rectangle<int>& area, const jam::PopupMenu::Item& item)
 {
     const auto height { static_cast<int> (static_cast<float> (area.getHeight()) * style.getMetric<float> (Id::popupMenuHeaderHeightRatio)) };
     const auto textArea { area.withHeight (height).withTrimmedLeft (style.getMetric<int> (Id::popupMenuHeaderLeft)).withTrimmedRight (style.getMetric<int> (Id::popupMenuHeaderRight)) };
 
     g.setFont (style.getFont (Id::bold).withHeight (jam::getFontMetrics (style.getPopupMenuFont()).cellHeight));
     g.setColour (style.findColour (map::ColourId::popupMenuHeaderTextColourId));
-    g.drawFittedText (jam::Strings::getView (item.text), textArea, juce::Justification::bottomLeft, 1);
+    g.drawFittedText (jam::Strings::getView (item.text), textArea, jam::Justification::bottomLeft, 1);
 }
 
 void ENDStyle::registerMenuPainters()
@@ -338,6 +332,6 @@ void ENDStyle::registerMenuPainters()
     auto& style { styleManager->getDefaultStyle() };
 
     style.registerPopupMenuFont ([] (const jam::StyleSheet& target) { return target.getFont (Id::tab); });
-    style.registerPainter (Id::popupMenuItem, [] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item) { drawMenuItem (target, g, area, isHighlighted, item); });
-    style.registerPainter (Id::popupMenuHeader, [] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const juce::Rectangle<int>& area, bool, const juce::PopupMenu::Item& item) { drawMenuHeader (target, g, area, item); });
+    style.registerPainter (Id::popupMenuItem, [] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::Rectangle<int>& area, bool isHighlighted, const jam::PopupMenu::Item& item) { drawMenuItem (target, g, area, isHighlighted, item); });
+    style.registerPainter (Id::popupMenuHeader, [] (const jam::Identifier&, const jam::StyleSheet& target, jam::Graphics& g, const jam::Rectangle<int>& area, bool, const jam::PopupMenu::Item& item) { drawMenuHeader (target, g, area, item); });
 }
