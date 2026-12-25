@@ -12,9 +12,8 @@ the ENAX contract; END hosts CLAP, VST2, VST3 and AU; EVE has no CLAP lane)\
 - **Active debts (`DEBT.md`):**
 
   - `DEBT-20261123T181545` — each daemon instance needs its own settings tree
-- **Open PLANs:**
+- **Open PLANs:** none.
 
-  - `PLAN-end-juce-free.md` — Stage 9 of the JAM clean room; locked; Part A done, Part B (Steps 8–10) open
   - Contract record: `~/Documents/Poems/dev/eve/PLAN-Grand-Scheme.md` §4.3
     `[AMENDED 2026-11-01 — ENAX]`
 - **Related projects:** END, EVE, jam, JFS, KANJUT. ARCHITECT: *"JFS with KANJUT should not break.
